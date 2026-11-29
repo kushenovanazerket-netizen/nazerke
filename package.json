@@ -1,0 +1,34 @@
+{
+  "name": "erai-studio",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "setup": "prisma db push",
+    "predev": "prisma db push --skip-generate",
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "prestart": "prisma db push --skip-generate",
+    "start": "next start",
+    "lint": "eslint",
+    "postinstall": "prisma generate",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "lucide-react": "^1.84.0",
+    "next": "16.4.6",
+    "prisma": "^6.19.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}
