@@ -1,6 +1,6 @@
 # ErAi Studio
 
-Локальное веб-приложение для производства faceless YouTube-видео (Shorts и длинные 5–15 мин).
+Локальное веб-приложение для производства faceless YouTube-видео (Shorts и длинные 5–20 мин).
 
 **Стек:** Next.js (App Router) · TypeScript · Tailwind · SQLite через Prisma · ffmpeg.
 
@@ -13,7 +13,7 @@ npm run dev          # создаёт/обновляет базу и запус�
 ```
 
 - База: `prisma/erai.db` (создаётся автоматически, в git не попадает).
-- Файлы проектов: `projects/<id>/audio`, `projects/<id>/images`, позже `final.mp4`.
+- Файлы проектов: `projects/<id>/audio`, `projects/<id>/images`, итог `projects/<id>/final.mp4`.
 - Фоновая музыка: положите mp3 в папку `music/`.
 - Ключи (`ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`, `FAL_KEY`) — только в `.env.local`.
 
@@ -24,6 +24,15 @@ npm run dev          # создаёт/обновляет базу и запус�
 - Windows: `winget install Gyan.FFmpeg`
 - macOS: `brew install ffmpeg`
 - Linux: `sudo apt install ffmpeg`
+
+## Как сделать видео
+
+1. **Главная** → создайте проект (по умолчанию EN, 15 мин, Survival story, персонажи Er и Ai).
+2. **Настройки** → выберите голос ElevenLabs и модель картинок.
+3. **AI-сценарист** → тема → «Написать сценарий» → правки в чате → «Применить к сценам проекта».
+4. **Сцены / Таймлайн** → поправьте текст, промпты и порядок.
+5. **Очередь** → «Озвучка и картинки», затем «Собрать видео» → «Открыть папку».
+6. **Оформление** → 3 варианта названия, описания, тегов и превью; экспорт сценария в .txt.
 
 ## Этапы
 
