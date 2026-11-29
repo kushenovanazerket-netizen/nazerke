@@ -7,12 +7,13 @@ import { getSettings } from "./settings";
 import { estimateMp3Duration, fitImage, probeDuration } from "./media";
 import { textToSpeech } from "./jobs/elevenlabs";
 import { generateImage } from "./jobs/fal";
+import { renderProject } from "./render";
 
-export type JobType = "tts" | "image";
-export const JOB_TYPES: JobType[] = ["tts", "image"];
+export type JobType = "tts" | "image" | "render";
+export const JOB_TYPES: JobType[] = ["tts", "image", "render"];
 
-/** Не более 2 одновременных запросов к каждому API. */
-const LIMITS: Record<JobType, number> = { tts: 2, image: 2 };
+/** Не более 2 одновременных запросов к каждому API; рендер — по одному. */
+const LIMITS: Record<JobType, number> = { tts: 2, image: 2, render: 1 };
 /** Автоматических попыток до статуса «ошибка». */
 export const MAX_ATTEMPTS = 3;
 /** Пауза после озвучки сцены, сек. */
@@ -26,7 +27,8 @@ type QueueState = {
 };
 
 const g = globalThis as unknown as { __eraiQueue?: QueueState };
-const state: QueueState = (g.__eraiQueue ??= { started: false, ticking: false, running: { tts: 0, image: 0 } });
+const state: QueueState = (g.__eraiQueue ??= { started: false, ticking: false, running: { tts: 0, image: 0, render: 0 } });
+state.running.render ??= 0;
 
 /** Запускает фоновый обработчик очереди (один на процесс). */
 export async function ensureWorker() {
@@ -85,11 +87,15 @@ async function runJob(job: Job) {
   try {
     if (job.type === "tts") await runTts(job);
     else if (job.type === "image") await runImage(job);
+    else if (job.type === "render") await runRender(job);
     else throw new Error(`Неизвестный тип задачи: ${job.type}`);
     await db.job.update({ where: { id: job.id }, data: { status: "done", progress: 100, error: null } });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    const retry = job.attempts < MAX_ATTEMPTS && !/не задан|Сцена удалена|не выбран|нет текста|нет промпта/.test(message);
+    const retry =
+      job.type !== "render" &&
+      job.attempts < MAX_ATTEMPTS &&
+      !/не задан|Сцена удалена|не выбран|нет текста|нет промпта/.test(message);
     await db.job
       .update({
         where: { id: job.id },
@@ -158,8 +164,30 @@ async function runImage(job: Job) {
   ]);
 }
 
+async function runRender(job: Job) {
+  const project = await db.project.findUnique({ where: { id: job.projectId } });
+  if (!project) throw new Error("Проект удалён");
+  const scenes = await db.scene.findMany({ where: { projectId: project.id }, orderBy: { order: "asc" } });
+  const settings = await getSettings();
+  let last = 0;
+  const result = await renderProject(project, scenes, settings, async (f) => {
+    const pct = Math.round(5 + f * 94);
+    if (pct > last) {
+      last = pct;
+      await setProgress(job.id, pct);
+    }
+  });
+  await db.project.update({ where: { id: project.id }, data: { finalAt: new Date(), finalSeconds: result.seconds } });
+}
+
+export async function enqueueRender(projectId: string) {
+  const existing = await db.job.findFirst({ where: { projectId, type: "render", status: { in: ["pending", "running"] } } });
+  if (!existing) await db.job.create({ data: { projectId, type: "render" } });
+  await ensureWorker();
+}
+
 /** Ставит задачи в очередь для сцен проекта. onlyMissing — только сцены без готового файла. */
-export async function enqueueForProject(projectId: string, types: JobType[], onlyMissing: boolean) {
+export async function enqueueForProject(projectId: string, types: ("tts" | "image")[], onlyMissing: boolean) {
   const scenes = await db.scene.findMany({ where: { projectId }, orderBy: { order: "asc" } });
   const active = await db.job.findMany({
     where: { projectId, status: { in: ["pending", "running"] } },
@@ -181,7 +209,7 @@ export async function enqueueForProject(projectId: string, types: JobType[], onl
   return data.length;
 }
 
-export async function enqueueScene(sceneId: string, type: JobType) {
+export async function enqueueScene(sceneId: string, type: "tts" | "image") {
   const scene = await db.scene.findUnique({ where: { id: sceneId } });
   if (!scene) return;
   const existing = await db.job.findFirst({ where: { sceneId, type, status: { in: ["pending", "running"] } } });

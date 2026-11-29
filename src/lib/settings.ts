@@ -5,6 +5,11 @@ export const SETTING_DEFAULTS = {
   elevenVoiceName: "",
   elevenModel: "eleven_multilingual_v2",
   falModel: "fal-ai/flux/dev",
+  // "auto" — случайный трек из /music, "none" — без музыки, иначе имя файла
+  renderMusic: "auto",
+  musicVolume: "0.25",
+  // "auto" — субтитры только для Shorts, "on", "off"
+  subtitles: "auto",
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

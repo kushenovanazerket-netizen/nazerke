@@ -2,12 +2,34 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AudioLines, Check, ImageIcon, Loader2, RotateCcw, Sparkles, Trash2, X, Clock } from "lucide-react";
-import { cancelPending, clearFinished, enqueueAll, retry, retryAllErrors } from "@/app/queue/actions";
+import { AudioLines, Check, ImageIcon, Loader2, RotateCcw, Sparkles, Trash2, X, Clock, Film, FolderOpen } from "lucide-react";
+import {
+  cancelPending,
+  clearFinished,
+  enqueueAll,
+  openProjectFolder,
+  retry,
+  retryAllErrors,
+  saveRenderSettings,
+  startRender,
+} from "@/app/queue/actions";
+
+export type RenderInfo = {
+  projectId: string;
+  folder: string;
+  finalAt: string | null;
+  finalSeconds: number | null;
+  missingAudio: number;
+  missingImages: number;
+  music: string[];
+  settings: { renderMusic: string; musicVolume: string; subtitles: string };
+  shorts: boolean;
+  ffmpeg: boolean;
+};
 
 type JobView = {
   id: string;
-  type: "tts" | "image";
+  type: "tts" | "image" | "render";
   status: "pending" | "running" | "done" | "error";
   progress: number;
   attempts: number;
@@ -22,7 +44,15 @@ const STATUS = {
   error: { label: "ошибка", cls: "bg-red-500/15 text-red-300", Icon: X },
 } as const;
 
-export function QueuePanel({ blockers, sceneCount }: { blockers: string[]; sceneCount: number }) {
+export function QueuePanel({
+  blockers,
+  sceneCount,
+  render,
+}: {
+  blockers: string[];
+  sceneCount: number;
+  render: RenderInfo;
+}) {
   const router = useRouter();
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [onlyMissing, setOnlyMissing] = useState(true);
@@ -58,6 +88,7 @@ export function QueuePanel({ blockers, sceneCount }: { blockers: string[]; scene
   }
 
   const count = (s: JobView["status"]) => jobs.filter((j) => j.status === s).length;
+  const renderJob = [...jobs].reverse().find((j) => j.type === "render");
   const total = jobs.length;
   const overall = total ? Math.round(jobs.reduce((s, j) => s + (j.status === "done" ? 100 : j.progress), 0) / total) : 0;
   const enqueue = (types: ("tts" | "image")[]) =>
@@ -121,6 +152,8 @@ export function QueuePanel({ blockers, sceneCount }: { blockers: string[]; scene
         </p>
       </div>
 
+      <RenderSection info={render} job={renderJob} sceneCount={sceneCount} onStart={() => act(startRender)} busy={pending} />
+
       {jobs.length === 0 ? (
         <div className="panel p-10 text-center text-sm text-ink-300">Очередь пуста.</div>
       ) : (
@@ -144,8 +177,8 @@ export function QueuePanel({ blockers, sceneCount }: { blockers: string[]; scene
                     <td className="px-4 py-2 text-ink-300">{j.scene?.n ?? "—"}</td>
                     <td className="px-2 py-2 text-ink-100">
                       <span className="flex items-center gap-1.5">
-                        {j.type === "tts" ? <AudioLines size={14} /> : <ImageIcon size={14} />}
-                        {j.type === "tts" ? "Озвучка" : "Картинка"}
+                        {j.type === "tts" ? <AudioLines size={14} /> : j.type === "image" ? <ImageIcon size={14} /> : <Film size={14} />}
+                        {j.type === "tts" ? "Озвучка" : j.type === "image" ? "Картинка" : "Рендер"}
                       </span>
                     </td>
                     <td className="px-2 py-2">
@@ -168,7 +201,7 @@ export function QueuePanel({ blockers, sceneCount }: { blockers: string[]; scene
                           {j.error}
                         </span>
                       ) : (
-                        <span className="text-ink-300">{j.scene?.text}</span>
+                        <span className="text-ink-300">{j.type === "render" ? "final.mp4" : j.scene?.text}</span>
                       )}
                     </td>
                     <td className="px-2 py-2 text-right">
@@ -183,6 +216,119 @@ export function QueuePanel({ blockers, sceneCount }: { blockers: string[]; scene
               })}
             </tbody>
           </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RenderSection({
+  info,
+  job,
+  sceneCount,
+  onStart,
+  busy,
+}: {
+  info: RenderInfo;
+  job?: JobView;
+  sceneCount: number;
+  onStart: () => void;
+  busy: boolean;
+}) {
+  const router = useRouter();
+  const [music, setMusic] = useState(info.settings.renderMusic);
+  const [volume, setVolume] = useState(Number(info.settings.musicVolume) || 0.25);
+  const [subs, setSubs] = useState(info.settings.subtitles);
+  const [folderNote, setFolderNote] = useState<string | null>(null);
+  const running = job && (job.status === "pending" || job.status === "running");
+  const lastDone = job?.status;
+
+  useEffect(() => {
+    if (lastDone === "done") router.refresh();
+  }, [lastDone, router]);
+
+  async function start() {
+    await saveRenderSettings({ renderMusic: music, musicVolume: String(volume), subtitles: subs });
+    onStart();
+  }
+
+  return (
+    <div className="panel grid gap-4 p-5">
+      <div className="flex items-center gap-2">
+        <Film size={18} className="text-accent" />
+        <h2 className="font-semibold text-white">Рендер видео</h2>
+        <span className="text-xs text-ink-300">картинка + голос, медленный зум, плавные переходы, музыка с приглушением под голос</span>
+      </div>
+
+      {(info.missingAudio > 0 || info.missingImages > 0) && sceneCount > 0 && (
+        <div className="text-sm text-amber-300">
+          {info.missingAudio > 0 && <div>• Без озвучки: {info.missingAudio} сцен (будет тишина)</div>}
+          {info.missingImages > 0 && <div>• Без картинки: {info.missingImages} сцен (будет чёрный фон)</div>}
+        </div>
+      )}
+      {!info.ffmpeg && <div className="text-sm text-red-300">ffmpeg не найден — установите его (см. «Настройки»).</div>}
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <label>
+          <span className="label">Фоновая музыка</span>
+          <select className="field" value={music} onChange={(e) => setMusic(e.target.value)}>
+            <option value="auto">Случайный трек из /music</option>
+            <option value="none">Без музыки</option>
+            {info.music.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+          {info.music.length === 0 && <span className="mt-1 block text-xs text-ink-300">Папка /music пуста — положите туда mp3.</span>}
+        </label>
+        <label>
+          <span className="label">Громкость музыки: {Math.round(volume * 100)}%</span>
+          <input type="range" min={0} max={0.6} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} className="mt-3 w-full accent-accent" />
+        </label>
+        <label>
+          <span className="label">Субтитры</span>
+          <select className="field" value={subs} onChange={(e) => setSubs(e.target.value)}>
+            <option value="auto">Авто (крупные по центру для Shorts)</option>
+            <option value="on">Включить</option>
+            <option value="off">Выключить</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-primary" disabled={busy || running || sceneCount === 0 || !info.ffmpeg} onClick={start}>
+          {running ? <Loader2 size={15} className="animate-spin" /> : <Film size={15} />}
+          {running ? `Рендер… ${job?.status === "running" ? job.progress : 0}%` : info.finalAt ? "Собрать заново" : "Собрать видео"}
+        </button>
+        <button
+          className="btn-ghost"
+          onClick={async () => {
+            const r = await openProjectFolder();
+            setFolderNote(r.ok ? null : `Откройте вручную: ${r.dir}`);
+          }}
+        >
+          <FolderOpen size={15} /> Открыть папку
+        </button>
+        {folderNote && <span className="text-xs text-ink-300">{folderNote}</span>}
+        {job?.status === "error" && <span className="text-sm text-red-300">Ошибка рендера: {job.error}</span>}
+      </div>
+      {running && (
+        <div className="h-2 overflow-hidden rounded-full bg-ink-900">
+          <div className="h-full bg-accent transition-all" style={{ width: `${job?.progress ?? 0}%` }} />
+        </div>
+      )}
+
+      {info.finalAt && (
+        <div className="grid gap-2">
+          <video
+            key={info.finalAt}
+            controls
+            preload="metadata"
+            src={`/api/media/${info.projectId}/final.mp4?v=${new Date(info.finalAt).getTime()}`}
+            className={`rounded-lg border border-ink-700 bg-black ${info.shorts ? "max-h-[70vh] w-auto justify-self-start" : "w-full max-w-3xl"}`}
+          />
+          <div className="text-xs text-ink-300">
+            {info.folder}/final.mp4 · собрано {new Date(info.finalAt).toLocaleString("ru-RU")}
+          </div>
         </div>
       )}
     </div>
