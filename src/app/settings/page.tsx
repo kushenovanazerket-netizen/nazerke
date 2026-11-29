@@ -2,6 +2,11 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiKeyStatus, checkFfmpeg } from "@/lib/system";
 import { MUSIC_DIR, PROJECTS_DIR } from "@/lib/paths";
+import { ELEVEN_MODELS, FAL_MODELS, getSettings } from "@/lib/settings";
+import { listVoices, type Voice } from "@/lib/jobs/elevenlabs";
+import { VoicePicker } from "@/components/VoicePicker";
+import { SaveButton } from "@/components/SaveButton";
+import { saveGenerationSettings } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +20,18 @@ function Status({ ok, children }: { ok: boolean; children: React.ReactNode }) {
 }
 
 export default async function SettingsPage() {
-  const [ffmpeg, keys] = [await checkFfmpeg(), apiKeyStatus()];
+  const [ffmpeg, keys, settings] = [await checkFfmpeg(), apiKeyStatus(), await getSettings()];
+  const hasEleven = Boolean(process.env.ELEVENLABS_API_KEY?.trim());
+  let voices: Voice[] = [];
+  let voicesError: string | null = null;
+  if (hasEleven) {
+    try {
+      voices = await listVoices();
+    } catch (e) {
+      voicesError = e instanceof Error ? e.message : "Не удалось загрузить голоса";
+    }
+  }
+  const knownVoice = voices.some((v) => v.voice_id === settings.elevenVoiceId);
 
   return (
     <>
@@ -55,10 +71,49 @@ export default async function SettingsPage() {
           )}
         </section>
 
-        <section className="panel p-5">
-          <h2 className="mb-3 font-semibold text-white">Голос ElevenLabs</h2>
-          <p className="text-sm text-ink-300">Выбор голоса появится на этапе 4.</p>
-        </section>
+        <form action={saveGenerationSettings} className="panel grid gap-4 p-5">
+          <h2 className="font-semibold text-white">Генерация</h2>
+          <div>
+            <span className="label">Голос ElevenLabs</span>
+            {!hasEleven ? (
+              <p className="text-sm text-amber-300">Добавьте ELEVENLABS_API_KEY, чтобы выбрать голос из списка.</p>
+            ) : voicesError ? (
+              <p className="text-sm text-red-300">{voicesError}</p>
+            ) : (
+              <VoicePicker voices={voices} current={settings.elevenVoiceId} />
+            )}
+            <input
+              name="elevenVoiceManual"
+              className="field mt-2"
+              placeholder="или вставьте voice_id вручную"
+              defaultValue={settings.elevenVoiceId && !knownVoice ? settings.elevenVoiceId : ""}
+            />
+            <p className="mt-1 text-xs text-ink-300">
+              Сейчас: {settings.elevenVoiceId ? `${settings.elevenVoiceName || "без названия"} (${settings.elevenVoiceId})` : "не выбран"}
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label>
+              <span className="label">Модель ElevenLabs</span>
+              <select name="elevenModel" className="field" defaultValue={settings.elevenModel}>
+                {ELEVEN_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>{m.label}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="label">Модель картинок fal.ai</span>
+              <select name="falModel" className="field" defaultValue={settings.falModel}>
+                {FAL_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>{m.label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div>
+            <SaveButton />
+          </div>
+        </form>
 
         <section className="panel p-5">
           <h2 className="mb-3 font-semibold text-white">Папки</h2>

@@ -19,16 +19,25 @@ export default async function ScenesPage() {
   const scenes = await db.scene.findMany({
     where: { projectId: project.id },
     orderBy: { order: "asc" },
-    select: { id: true, text: true, visualPrompt: true, seconds: true },
+    select: {
+      id: true,
+      text: true,
+      visualPrompt: true,
+      seconds: true,
+      audioPath: true,
+      audioSeconds: true,
+      imagePath: true,
+      updatedAt: true,
+    },
   });
   return (
     <>
       <PageHeader title="Сцены" subtitle={`${project.name} · изменения сохраняются автоматически`} />
       <div className="mx-auto max-w-4xl p-8">
         <ScenesEditor
-          key={scenes.map((s) => s.id).join()}
+          key={scenes.map((s) => `${s.id}:${s.seconds}:${s.audioPath}:${s.imagePath}`).join()}
           projectId={project.id}
-          initial={scenes}
+          initial={scenes.map(({ updatedAt, ...s }) => ({ ...s, version: updatedAt.getTime() }))}
           targetSeconds={project.targetSeconds}
         />
       </div>

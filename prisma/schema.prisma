@@ -45,7 +45,9 @@ model Scene {
   text         String   @default("")
   visualPrompt String   @default("")
   seconds      Float    @default(5)
+  // пути относительно папки проекта: audio/<id>.mp3, images/<id>.jpg
   audioPath    String?
+  audioSeconds Float?
   imagePath    String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -68,6 +70,8 @@ model Job {
   progress  Int      @default(0)
   attempts  Int      @default(0)
   error     String?
+  // не запускать раньше этого времени (пауза перед повтором)
+  runAfter  DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

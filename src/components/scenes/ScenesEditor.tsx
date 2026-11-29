@@ -18,12 +18,22 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertTriangle, GripVertical, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, AudioLines, GripVertical, ImageIcon, Plus, Trash2 } from "lucide-react";
 import { addScene, deleteScene, reorderScenes, updateScene } from "@/app/scenes/actions";
+import { enqueueOne } from "@/app/queue/actions";
 import { HOOK_MAX_SECONDS } from "@/lib/script";
 import { formatDuration } from "@/lib/format";
 
-export type SceneData = { id: string; text: string; visualPrompt: string; seconds: number };
+export type SceneData = {
+  id: string;
+  text: string;
+  visualPrompt: string;
+  seconds: number;
+  audioPath?: string | null;
+  audioSeconds?: number | null;
+  imagePath?: string | null;
+  version?: number;
+};
 
 export function ScenesEditor({
   projectId,
@@ -108,6 +118,7 @@ export function ScenesEditor({
               {scenes.map((s, i) => (
                 <SceneRow
                   key={s.id}
+                  projectId={projectId}
                   scene={s}
                   index={i}
                   onChange={(f) => patch(s.id, f)}
@@ -128,6 +139,7 @@ export function ScenesEditor({
 }
 
 function SceneRow({
+  projectId,
   scene,
   index,
   onChange,
@@ -135,6 +147,7 @@ function SceneRow({
   onDelete,
   onInsertAfter,
 }: {
+  projectId: string;
   scene: SceneData;
   index: number;
   onChange: (f: Partial<SceneData>) => void;
@@ -145,6 +158,12 @@ function SceneRow({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: scene.id });
   const hookTooLong = index === 0 && scene.seconds > HOOK_MAX_SECONDS;
   const words = scene.text.trim() ? scene.text.trim().split(/\s+/).length : 0;
+  const [queued, setQueued] = useState<string | null>(null);
+  const media = (p: string) => `/api/media/${projectId}/${p}?v=${scene.version ?? 0}`;
+  const queue = (type: "tts" | "image") => {
+    setQueued(type === "tts" ? "Озвучка в очереди" : "Картинка в очереди");
+    void enqueueOne(scene.id, type);
+  };
 
   return (
     <li
@@ -166,7 +185,7 @@ function SceneRow({
       </div>
 
       <div className="grid gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {index === 0 && (
             <span className="rounded bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">ХУК</span>
           )}
@@ -211,6 +230,37 @@ function SceneRow({
           onChange={(e) => onChange({ visualPrompt: e.target.value })}
           onBlur={(e) => onSave({ visualPrompt: e.target.value })}
         />
+        <div className="flex flex-wrap items-center gap-3">
+          {scene.imagePath ? (
+            <a href={media(scene.imagePath)} target="_blank" rel="noreferrer" title="Открыть картинку">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={media(scene.imagePath)} alt="" className="h-16 rounded-md border border-ink-600 object-cover" />
+            </a>
+          ) : (
+            <span className="grid h-16 w-28 place-items-center rounded-md border border-dashed border-ink-600 text-[11px] text-ink-300">
+              нет картинки
+            </span>
+          )}
+          {scene.audioPath ? (
+            <div className="flex items-center gap-2">
+              <audio controls preload="none" src={media(scene.audioPath)} className="h-9 w-64" />
+              {scene.audioSeconds != null && (
+                <span className="text-xs text-ink-300">аудио {scene.audioSeconds.toFixed(1)} с</span>
+              )}
+            </div>
+          ) : (
+            <span className="text-xs text-ink-300">нет озвучки</span>
+          )}
+          <span className="ml-auto flex items-center gap-1.5">
+            {queued && <span className="text-xs text-accent">{queued}</span>}
+            <button className="btn-ghost px-2.5 py-1 text-xs" onClick={() => queue("tts")} disabled={!scene.text.trim()}>
+              <AudioLines size={13} /> {scene.audioPath ? "Переозвучить" : "Озвучить"}
+            </button>
+            <button className="btn-ghost px-2.5 py-1 text-xs" onClick={() => queue("image")} disabled={!scene.visualPrompt.trim()}>
+              <ImageIcon size={13} /> {scene.imagePath ? "Новая картинка" : "Картинка"}
+            </button>
+          </span>
+        </div>
       </div>
     </li>
   );
