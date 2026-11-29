@@ -61,3 +61,17 @@ body {
 @utility btn-danger {
   @apply btn border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20;
 }
+
+/* Markdown в чате AI-сценариста */
+.prose-chat h1, .prose-chat h2, .prose-chat h3 { color: #fff; font-weight: 600; margin: 1rem 0 0.4rem; }
+.prose-chat h1 { font-size: 1.15rem; }
+.prose-chat h2 { font-size: 1.05rem; }
+.prose-chat h3 { font-size: 0.95rem; }
+.prose-chat p { margin: 0.4rem 0; }
+.prose-chat ul, .prose-chat ol { margin: 0.4rem 0; padding-left: 1.3rem; }
+.prose-chat ul { list-style: disc; }
+.prose-chat ol { list-style: decimal; }
+.prose-chat li { margin: 0.15rem 0; }
+.prose-chat strong { color: #fff; }
+.prose-chat blockquote { border-left: 3px solid var(--color-ink-500); padding-left: 0.75rem; color: var(--color-ink-200); margin: 0.5rem 0; }
+.prose-chat code { background: var(--color-ink-900); padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.85em; }
