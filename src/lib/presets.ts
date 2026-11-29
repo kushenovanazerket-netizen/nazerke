@@ -21,8 +21,8 @@ export const STYLE_PRESETS = [
 
 export const DEFAULT_PRESET = STYLE_PRESETS[1];
 
-/** Персонажи канала по умолчанию: Ер и Ай, брат и сестра (описание на английском для промптов). */
+/** Персонажи канала по умолчанию: школьники Ер (9 лет) и Ай (8 лет), брат и сестра (описание на английском для промптов). */
 export const DEFAULT_CHARACTERS =
-  "Er: a young man in his twenties, the older brother, short black hair, thick eyebrows, orange puffer jacket, brown backpack. " +
-  "Ai: his younger sister, about 18, long black braid, round face, teal parka, white knit hat. " +
-  "Both drawn in the same simple 2D cartoon style, always wearing these clothes.";
+  "Er: a 9-year-old schoolboy, the older brother, short black hair, round face, orange puffer jacket, small brown school backpack. " +
+  "Ai: his 8-year-old sister, a schoolgirl with two black pigtails, round face, teal parka, white knit hat. " +
+  "Both drawn as cute kids in the same simple 2D cartoon style, always wearing these clothes.";
