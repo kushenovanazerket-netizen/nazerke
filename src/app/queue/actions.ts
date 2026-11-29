@@ -71,7 +71,7 @@ export async function openProjectFolder() {
         ? ["open", [dir]]
         : ["xdg-open", [dir]];
   try {
-    const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
+    const child = spawn(/*turbopackIgnore: true*/ cmd, args, { detached: true, stdio: "ignore" });
     child.on("error", () => {});
     child.unref();
     return { ok: true, dir };
