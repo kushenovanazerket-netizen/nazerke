@@ -16,11 +16,15 @@ model Project {
   // "shorts" (1080×1920) или "long" (1920×1080)
   format         String   @default("long")
   // "EN" | "KZ" | "RU"
-  language       String   @default("RU")
+  language       String   @default("EN")
   // целевая длительность в секундах
   targetSeconds  Int      @default(600)
   style          String   @default("")
   topic          String   @default("")
+  // постоянный персонаж канала — добавляется в промпт каждой картинки
+  character      String   @default("")
+  // визуальный стиль картинок (рисовка, палитра)
+  visualStyle    String   @default("")
   // расход по проекту
   elevenChars    Int      @default(0)
   imagesCount    Int      @default(0)

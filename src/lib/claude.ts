@@ -11,6 +11,8 @@ export type WriterParams = {
   seconds: number;
   style: string;
   format: string;
+  character?: string;
+  visualStyle?: string;
 };
 
 const LANGUAGE_NAMES: Record<string, string> = {
@@ -35,6 +37,8 @@ Rules for every script:
 - Timing: "seconds" is how long the narrator takes to read the scene's text. Assume about 2.3 words per second for Russian and Kazakh and about 2.6 for English, and make the text length match. The sum of all "seconds" must be within 5% of the requested duration.
 - Shorts (vertical): fast pace, 3–8 second scenes. Long videos: 6–15 second scenes, with a small re-hook or twist every 60–90 seconds.
 - "text" and "title" are written in the requested language. "visual_prompt" is always in English: one concrete still image for an image model (subject, setting, composition, lighting, style), no text or letters in the image, a consistent visual style across scenes, and vertical framing for Shorts or widescreen for long videos.
+- Recurring characters: if they are given, the story is about them and the narration calls them by name. Put them in most scenes. In visual_prompt, describe each character who appears with the same wording as given (name plus appearance) every time, so the image model draws the same people, and show their emotion and action in the scene.
+- Visual style: if one is given, end every visual_prompt with it, word for word.
 - If the user gives a reference script, use only its structure and techniques as inspiration; never copy its wording.
 - If the user asks to change an earlier script in this chat, return the complete revised script.`;
 
@@ -66,6 +70,8 @@ export function buildUserMessage(mode: WriterMode, p: WriterParams) {
     `Target duration: ${p.seconds} seconds`,
     `Format: ${format}`,
     `Style: ${p.style || "not specified"}`,
+    `Recurring characters: ${p.character || "none"}`,
+    `Visual style for images: ${p.visualStyle || "not specified"}`,
     "",
     "Request (a topic, a reference, or a change to the previous script):",
     p.input,

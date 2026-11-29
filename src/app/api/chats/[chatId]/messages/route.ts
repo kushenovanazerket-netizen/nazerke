@@ -46,7 +46,15 @@ export async function POST(req: Request, ctx: RouteContext<"/api/chats/[chatId]/
       content: m.role === "assistant" ? m.text : (m.prompt ?? m.text),
     }));
 
-  const apiText = buildUserMessage(mode, { input, language, seconds, style, format: chat.project.format });
+  const apiText = buildUserMessage(mode, {
+    input,
+    language,
+    seconds,
+    style,
+    format: chat.project.format,
+    character: chat.project.character,
+    visualStyle: chat.project.visualStyle,
+  });
 
   const userMsg = await db.chatMessage.create({
     data: { chatId, role: "user", kind: mode, text: input, prompt: apiText, status: "pending" },

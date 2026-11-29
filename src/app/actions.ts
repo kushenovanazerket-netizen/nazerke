@@ -14,8 +14,8 @@ const COOKIE_OPTS = { path: "/", httpOnly: true, sameSite: "lax" as const, maxAg
 function readProjectFields(form: FormData) {
   const name = String(form.get("name") ?? "").trim();
   const format = form.get("format") === "shorts" ? "shorts" : "long";
-  const langRaw = String(form.get("language") ?? "RU");
-  const language = (LANGUAGES as readonly string[]).includes(langRaw) ? langRaw : "RU";
+  const langRaw = String(form.get("language") ?? "EN");
+  const language = (LANGUAGES as readonly string[]).includes(langRaw) ? langRaw : "EN";
   const minutes = Number(form.get("minutes"));
   const seconds = Number(form.get("seconds"));
   let targetSeconds = Number.isFinite(seconds) && seconds > 0 ? seconds : Math.round(minutes * 60);
@@ -23,7 +23,9 @@ function readProjectFields(form: FormData) {
   targetSeconds = Math.min(Math.max(Math.round(targetSeconds), 5), 60 * 60);
   const style = String(form.get("style") ?? "").trim();
   const topic = String(form.get("topic") ?? "").trim();
-  return { name, format, language, targetSeconds, style, topic };
+  const character = String(form.get("character") ?? "").trim();
+  const visualStyle = String(form.get("visualStyle") ?? "").trim();
+  return { name, format, language, targetSeconds, style, topic, character, visualStyle };
 }
 
 export async function createProject(form: FormData) {

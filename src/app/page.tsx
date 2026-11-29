@@ -71,7 +71,7 @@ export default async function HomePage() {
             <Plus size={18} className="text-accent" /> Новый проект
           </h2>
           <form action={createProject} className="grid gap-5">
-            <ProjectFields />
+            <ProjectFields isNew />
             <button className="btn-primary w-full">Создать проект</button>
           </form>
         </section>

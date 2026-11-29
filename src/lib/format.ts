@@ -10,4 +10,4 @@ export const FORMAT_LABELS: Record<string, string> = {
   long: "Длинное · 1920×1080",
 };
 
-export const LANGUAGES = ["RU", "KZ", "EN"] as const;
+export const LANGUAGES = ["EN", "RU", "KZ"] as const;

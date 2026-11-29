@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Smartphone, Monitor } from "lucide-react";
+import { DEFAULT_CHARACTERS, DEFAULT_PRESET, STYLE_PRESETS } from "@/lib/presets";
 
 type Defaults = {
   name?: string;
@@ -10,17 +11,23 @@ type Defaults = {
   targetSeconds?: number;
   style?: string;
   topic?: string;
+  character?: string;
+  visualStyle?: string;
 };
 
-export function ProjectFields({ defaults = {} }: { defaults?: Defaults }) {
+/** isNew: форма создания — подставляем заготовку канала (Survival story, Ер и Ай). */
+export function ProjectFields({ defaults = {}, isNew = false }: { defaults?: Defaults; isNew?: boolean }) {
   const [format, setFormat] = useState(defaults.format === "shorts" ? "shorts" : "long");
   const initial = defaults.targetSeconds;
   const [shortsSeconds, setShortsSeconds] = useState(
     format === "shorts" && initial ? initial : 45,
   );
   const [longMinutes, setLongMinutes] = useState(
-    format === "long" && initial ? Math.round((initial / 60) * 10) / 10 : 10,
+    format === "long" && initial ? Math.round((initial / 60) * 10) / 10 : 15,
   );
+
+  const [style, setStyle] = useState(isNew ? DEFAULT_PRESET.style : (defaults.style ?? ""));
+  const [visualStyle, setVisualStyle] = useState(isNew ? DEFAULT_PRESET.visualStyle : (defaults.visualStyle ?? ""));
 
   return (
     <div className="grid gap-4">
@@ -34,7 +41,7 @@ export function ProjectFields({ defaults = {} }: { defaults?: Defaults }) {
         <input type="hidden" name="format" value={format} />
         <div className="grid grid-cols-2 gap-2">
           {[
-            { v: "long", t: "Длинное видео", d: "5–15 мин · 1920×1080", I: Monitor },
+            { v: "long", t: "Длинное видео", d: "5–20 мин · 1920×1080", I: Monitor },
             { v: "shorts", t: "Shorts", d: "до 60 сек · 1080×1920", I: Smartphone },
           ].map(({ v, t, d, I }) => (
             <button
@@ -58,10 +65,10 @@ export function ProjectFields({ defaults = {} }: { defaults?: Defaults }) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label" htmlFor="language">Язык</label>
-          <select id="language" name="language" className="field" defaultValue={defaults.language ?? "RU"}>
+          <select id="language" name="language" className="field" defaultValue={defaults.language ?? "EN"}>
+            <option value="EN">English (EN)</option>
             <option value="RU">Русский (RU)</option>
             <option value="KZ">Қазақша (KZ)</option>
-            <option value="EN">English (EN)</option>
           </select>
         </div>
         {format === "shorts" ? (
@@ -73,15 +80,47 @@ export function ProjectFields({ defaults = {} }: { defaults?: Defaults }) {
         ) : (
           <div>
             <label className="label" htmlFor="minutes">Длительность, мин</label>
-            <input id="minutes" name="minutes" type="number" min={1} max={60} step={0.5} className="field"
+            <input id="minutes" name="minutes" type="number" min={1} max={30} step={0.5} className="field"
               value={longMinutes} onChange={(e) => setLongMinutes(Number(e.target.value))} />
           </div>
         )}
       </div>
 
       <div>
-        <label className="label" htmlFor="style">Стиль</label>
-        <input id="style" name="style" className="field" placeholder="Документальный, мистика, лёгкий юмор…" defaultValue={defaults.style} />
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <label className="label mb-0" htmlFor="style">Стиль сценария</label>
+          <div className="flex gap-1.5">
+            {STYLE_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="rounded-full border border-ink-600 px-2.5 py-0.5 text-[11px] text-ink-200 hover:border-accent hover:text-white"
+                onClick={() => {
+                  setStyle(p.style);
+                  setVisualStyle(p.visualStyle);
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <textarea id="style" name="style" rows={2} className="field resize-y" placeholder="Жанр, тон, подача. Можно выбрать заготовку справа"
+          value={style} onChange={(e) => setStyle(e.target.value)} />
+      </div>
+
+      <div>
+        <label className="label" htmlFor="visualStyle">Визуальный стиль картинок</label>
+        <textarea id="visualStyle" name="visualStyle" rows={2} className="field resize-y" placeholder="simple flat 2D cartoon, thick outlines…"
+          value={visualStyle} onChange={(e) => setVisualStyle(e.target.value)} />
+      </div>
+
+      <div>
+        <label className="label" htmlFor="character">Персонажи канала</label>
+        <textarea id="character" name="character" rows={4} className="field resize-y"
+          defaultValue={isNew ? DEFAULT_CHARACTERS : defaults.character}
+          placeholder="На английском: имя и внешность каждого героя" />
+        <p className="mt-1 text-xs text-ink-300">Добавляются в промпт картинок, чтобы герои всегда выглядели одинаково.</p>
       </div>
 
       <div>
