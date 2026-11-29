@@ -31,6 +31,8 @@ model Project {
   // последний рендер final.mp4
   finalAt        DateTime?
   finalSeconds   Float?
+  // варианты оформления (названия, описания, теги, превью) от Claude, JSON
+  designJson     String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   openedAt       DateTime @default(now())
