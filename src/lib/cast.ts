@@ -15,6 +15,17 @@ export function castKey(cast: Hero[]) {
   return cast.map((h) => h.image).sort().join(",");
 }
 
+/** Картинка есть, но нарисована по другому промпту или не по утверждённым образам героев. */
+export function isImageOutdated(
+  s: { visualPrompt: string; imagePath?: string | null; imagePrompt?: string | null; imageRefs?: string },
+  heroes: Hero[],
+) {
+  if (!s.imagePath || !s.visualPrompt.trim()) return false;
+  if (s.imagePrompt != null && s.imagePrompt !== s.visualPrompt) return true;
+  const key = castKey(castFor(s.visualPrompt, heroes));
+  return key !== "" && s.imageRefs !== key;
+}
+
 /** Модель, которая рисует сцену по образцам героев: https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit */
 export const HERO_MODEL = "fal-ai/bytedance/seedream/v4.5/edit";
 const HERO_IMAGE_USD = 0.04;

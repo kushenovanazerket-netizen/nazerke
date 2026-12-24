@@ -30,6 +30,8 @@ export default async function ScenesPage() {
       audioSeconds: true,
       imagePath: true,
       imageRefs: true,
+      imagePrompt: true,
+      locked: true,
       subtitlePosition: true,
       videoPath: true,
       updatedAt: true,

@@ -20,10 +20,11 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { AlertTriangle, AudioLines, Clapperboard, GripVertical, ImageIcon, Loader2, Plus, Trash2 } from "lucide-react";
-import { addScene, deleteScene, reorderScenes, updateScene } from "@/app/scenes/actions";
+import { addEmotions, addScene, deleteScene, reorderScenes, updateScene } from "@/app/scenes/actions";
 import { animateScenes, enqueueOne, redrawScenes } from "@/app/queue/actions";
 import { formatUsd, maxCost } from "@/lib/video-models";
-import { castFor, castKey, sceneImageCost, type Hero } from "@/lib/cast";
+import { castFor, isImageOutdated, sceneImageCost, type Hero } from "@/lib/cast";
+import { EmotionBar } from "./EmotionBar";
 import { HeroBar } from "./HeroBar";
 import { AnimateBar } from "./AnimateBar";
 import { HOOK_MAX_SECONDS } from "@/lib/script";
@@ -38,6 +39,8 @@ export type SceneData = {
   audioSeconds?: number | null;
   imagePath?: string | null;
   imageRefs?: string;
+  imagePrompt?: string | null;
+  locked?: boolean;
   videoPath?: string | null;
   subtitlePosition?: string;
   version?: number;
@@ -72,6 +75,8 @@ export function ScenesEditor({
   const doneCount = useRef<number | null>(null);
   const [scenes, setScenes] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [emotionResult, setEmotionResult] = useState<string | null>(null);
   const [saving, start] = useTransition();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -82,7 +87,7 @@ export function ScenesEditor({
   const files = new Map(initial.map((s) => [s.id, s]));
   const live = (s: SceneData): SceneData => {
     const f = files.get(s.id);
-    return f ? { ...s, imagePath: f.imagePath, imageRefs: f.imageRefs, videoPath: f.videoPath, version: f.version } : s;
+    return f ? { ...s, imagePath: f.imagePath, imageRefs: f.imageRefs, imagePrompt: f.imagePrompt, videoPath: f.videoPath, version: f.version } : s;
   };
 
   const loadJobs = useCallback(async () => {
@@ -109,11 +114,8 @@ export function ScenesEditor({
   const isActive = (id: string) => ["pending", "running"].includes(videoJobs.get(id)?.status ?? "");
   const current = scenes.map(live);
   const ready = current.filter((s) => s.imagePath && !s.videoPath && !isActive(s.id) && !drawing.has(s.id));
-  // Картинки, где герои нарисованы не по утверждённым образам
-  const outdated = current.filter((s) => {
-    const key = castKey(castFor(s.visualPrompt, heroes));
-    return s.imagePath && key && s.imageRefs !== key && !isActive(s.id) && !drawing.has(s.id);
-  });
+  const outdated = current.filter((s) => !s.locked && isImageOutdated(s, heroes) && !isActive(s.id) && !drawing.has(s.id));
+  const emotional = current.filter((s) => !s.locked && s.visualPrompt.trim());
   const imageCost = (s: SceneData) => sceneImageCost(s.visualPrompt, heroes, falModel);
   const redrawCost = outdated.reduce((sum, s) => sum + imageCost(s), 0);
   const cost = ready.reduce((sum, s) => sum + maxCost(s.seconds, model), 0);
@@ -124,6 +126,28 @@ export function ScenesEditor({
       if (r.error) throw new Error(r.error);
       await loadJobs();
     });
+  }
+
+  async function emotions() {
+    setWriting(true);
+    setError(null);
+    setEmotionResult(null);
+    try {
+      const { prompts, error } = await addEmotions();
+      if (error) throw new Error(error);
+      setScenes((prev) => prev.map((s) => (prompts[s.id] ? { ...s, visualPrompt: prompts[s.id] } : s)));
+      const done = Object.keys(prompts).length;
+      const left = emotional.length - done;
+      setEmotionResult(
+        `Промпты обновлены: ${done} сц.` +
+          (left > 0 ? ` Без изменений: ${left}.` : "") +
+          (done > 0 ? " Теперь перерисуйте картинки, потом оживите сцены." : ""),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось добавить эмоции");
+    } finally {
+      setWriting(false);
+    }
   }
 
   function redraw() {
@@ -188,6 +212,17 @@ export function ScenesEditor({
           <Plus size={15} /> Сцена в конец
         </button>
       </div>
+
+      {scenes.length > 0 && (
+        <EmotionBar
+          count={emotional.length}
+          locked={current.filter((s) => s.locked).length}
+          busy={saving}
+          working={writing}
+          result={emotionResult}
+          onStart={() => void emotions()}
+        />
+      )}
 
       {scenes.length > 0 &&
         (hasFalKey ? (
@@ -322,7 +357,19 @@ function SceneRow({
               <AlertTriangle size={13} /> Хук длиннее {HOOK_MAX_SECONDS} сек
             </span>
           )}
-          <span className="ml-auto text-xs text-ink-300">{words} слов</span>
+          <label className="ml-auto flex items-center gap-1.5 text-xs text-ink-300" title="Общие кнопки «Добавить эмоции» и «Перерисовать картинки» не тронут эту сцену">
+            <input
+              type="checkbox"
+              className="accent-accent"
+              checked={scene.locked ?? false}
+              onChange={(e) => {
+                onChange({ locked: e.target.checked });
+                onSave({ locked: e.target.checked });
+              }}
+            />
+            Не менять
+          </label>
+          <span className="text-xs text-ink-300">{words} слов</span>
           {subtitleDefault !== null && (
             <label className="flex items-center gap-1.5 text-xs text-ink-300">
               Субтитры
@@ -378,6 +425,20 @@ function SceneRow({
           onChange={(e) => onChange({ visualPrompt: e.target.value })}
           onBlur={(e) => onSave({ visualPrompt: e.target.value })}
         />
+        {scene.imagePath && scene.imagePrompt != null && scene.imagePrompt !== scene.visualPrompt && !drawing && (
+          <p className="text-xs text-amber-300">
+            Картинка нарисована по прежнему промпту.{" "}
+            <button
+              className="text-accent hover:underline"
+              onClick={() => {
+                onChange({ visualPrompt: scene.imagePrompt ?? "" });
+                onSave({ visualPrompt: scene.imagePrompt ?? "" });
+              }}
+            >
+              Вернуть прежний промпт
+            </button>
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           {scene.imagePath ? (
             <a href={media(scene.imagePath)} target="_blank" rel="noreferrer" title="Открыть картинку">

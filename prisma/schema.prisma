@@ -61,6 +61,10 @@ model Scene {
   imagePath    String?
   // образцы героев, по которым нарисована картинка (castKey)
   imageRefs    String   @default("")
+  // промпт, по которому нарисована картинка; null — картинка сделана до появления этого поля
+  imagePrompt  String?
+  // «Не менять»: общие кнопки не трогают промпт и картинку сцены
+  locked       Boolean  @default(false)
   // video/<id>.mp4 — оживлённая картинка, заменяет медленный зум
   videoPath    String?
   // место субтитров в Shorts: "" — как в настройках рендера, иначе "top" | "low" | "center"

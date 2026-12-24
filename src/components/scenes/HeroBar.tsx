@@ -6,7 +6,7 @@ import { Users } from "lucide-react";
 import type { Hero } from "@/lib/cast";
 import { formatUsd } from "@/lib/video-models";
 
-/** Показывает, по чьим образцам рисуются сцены, и предлагает перерисовать сцены со старой внешностью. */
+/** Показывает, по чьим образцам рисуются сцены, и предлагает перерисовать устаревшие картинки. */
 export function HeroBar({
   heroes,
   outdated,
@@ -41,9 +41,10 @@ export function HeroBar({
         <p className="text-sm text-amber-300">
           Образы героев не утверждены, поэтому в разных сценах они могут выглядеть по-разному. Утвердите их в «Персонажах».
         </p>
-      ) : outdated === 0 ? (
-        <p className="text-xs text-ink-300">Сцены, где в промпте есть имя героя, рисуются по его утверждённому образу.</p>
-      ) : confirm ? (
+      ) : (
+        outdated === 0 && <p className="text-xs text-ink-300">Сцены, где в промпте есть имя героя, рисуются по его утверждённому образу.</p>
+      )}
+      {outdated === 0 ? null : confirm ? (
         <div className="flex flex-wrap items-center gap-3 text-sm text-amber-200">
           С баланса fal.ai спишется до {formatUsd(cost)}. Старые картинки и клипы этих сцен заменятся. Начать?
           <button
@@ -63,9 +64,9 @@ export function HeroBar({
       ) : (
         <div className="flex flex-wrap items-center gap-3">
           <button className="btn-primary" disabled={busy} onClick={() => setConfirm(true)}>
-            Перерисовать с героями: {outdated} сц., до {formatUsd(cost)}
+            Перерисовать картинки: {outdated} сц., до {formatUsd(cost)}
           </button>
-          <span className="text-xs text-amber-300">Эти картинки нарисованы без утверждённых образов. Перерисуйте их до оживления.</span>
+          <span className="text-xs text-amber-300">Эти картинки нарисованы по старым промптам или без утверждённых образов. Перерисуйте их до оживления.</span>
         </div>
       )}
     </div>

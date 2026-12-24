@@ -1,7 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import Anthropic from "@anthropic-ai/sdk";
 import { db } from "@/lib/db";
+import { getHeroes } from "@/lib/characters";
+import { getClaude } from "@/lib/claude";
+import { getCurrentProject } from "@/lib/current-project";
+import { rewriteEmotions } from "@/lib/emotion";
 import { isSubtitlePosition } from "@/lib/format";
 
 function clampSeconds(v: unknown) {
@@ -18,17 +23,58 @@ function refresh() {
 
 export async function updateScene(
   id: string,
-  fields: { text?: string; visualPrompt?: string; seconds?: number; subtitlePosition?: string },
+  fields: { text?: string; visualPrompt?: string; seconds?: number; subtitlePosition?: string; locked?: boolean },
 ) {
-  const data: { text?: string; visualPrompt?: string; seconds?: number; subtitlePosition?: string } = {};
+  const data: typeof fields = {};
   if (typeof fields.text === "string") data.text = fields.text;
   if (typeof fields.visualPrompt === "string") data.visualPrompt = fields.visualPrompt;
   if (fields.seconds !== undefined) data.seconds = clampSeconds(fields.seconds);
   if (fields.subtitlePosition !== undefined) {
     data.subtitlePosition = isSubtitlePosition(fields.subtitlePosition) ? fields.subtitlePosition : "";
   }
+  if (typeof fields.locked === "boolean") data.locked = fields.locked;
   await db.scene.update({ where: { id }, data });
   refresh();
+}
+
+/** Claude добавляет эмоции в промпты всех сцен, кроме «Не менять». Возвращает новые промпты по id сцены. */
+export async function addEmotions(): Promise<{ prompts: Record<string, string>; error?: string }> {
+  const fail = (error: string) => ({ prompts: {}, error });
+  const project = await getCurrentProject();
+  if (!project) return fail("Проект не открыт");
+  const client = getClaude();
+  if (!client) return fail("ANTHROPIC_API_KEY не задан в .env.local");
+  const scenes = await db.scene.findMany({ where: { projectId: project.id }, orderBy: { order: "asc" } });
+
+  let prompts: Map<string, string>;
+  try {
+    prompts = await rewriteEmotions(
+      client,
+      project,
+      scenes.map((s) => ({ ...s, rewrite: !s.locked && s.visualPrompt.trim() !== "" })),
+      await getHeroes(),
+    );
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return fail("Неверный ANTHROPIC_API_KEY");
+    if (e instanceof Anthropic.RateLimitError) return fail("Превышен лимит запросов Anthropic, попробуйте через минуту");
+    return fail(e instanceof Error ? e.message : "Неизвестная ошибка");
+  }
+
+  const saved: Record<string, string> = {};
+  for (const s of scenes) {
+    const visualPrompt = prompts.get(s.id);
+    if (!visualPrompt || visualPrompt === s.visualPrompt) continue;
+    // Пока Claude думал, сцену могли изменить, удалить или отметить «Не менять»: такую не трогаем.
+    const same = { id: s.id, visualPrompt: s.visualPrompt, locked: false };
+    const [, updated] = await db.$transaction([
+      // Старая картинка должна помнить свой промпт, иначе её не предложат перерисовать.
+      db.scene.updateMany({ where: { ...same, imagePath: { not: null }, imagePrompt: null }, data: { imagePrompt: s.visualPrompt } }),
+      db.scene.updateMany({ where: same, data: { visualPrompt } }),
+    ]);
+    if (updated.count) saved[s.id] = visualPrompt;
+  }
+  refresh();
+  return { prompts: saved };
 }
 
 /** Добавляет пустую сцену после сцены с индексом afterIndex (или в конец). */

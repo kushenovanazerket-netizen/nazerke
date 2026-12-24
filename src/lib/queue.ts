@@ -190,7 +190,7 @@ async function runImage(job: Job) {
   await writeFile(file, Buffer.from(image));
   await fitImage(file, width, height);
   await db.$transaction([
-    db.scene.update({ where: { id: scene.id }, data: { imagePath: rel, imageRefs: castKey(cast), videoPath: null } }),
+    db.scene.update({ where: { id: scene.id }, data: { imagePath: rel, imageRefs: castKey(cast), imagePrompt: scene.visualPrompt, videoPath: null } }),
     db.project.update({ where: { id: scene.projectId }, data: { imagesCount: { increment: 1 } } }),
   ]);
 }
@@ -199,16 +199,16 @@ function heroPrompt(scene: string, cast: Hero[]) {
   return [
     cast.map((h, i) => `Figure ${i + 1} shows ${h.name}.`).join(" "),
     `Draw a new cartoon scene: ${scene}`,
-    `Each of these characters must look exactly like their figure: same face, hairstyle, body, clothes and colors. If the scene text describes their looks differently, follow the figure. The figures show a neutral face only as a reference: here give them the strong, exaggerated cartoon emotion the scene calls for, clearly visible in the eyes, eyebrows, mouth and body language, with a new pose and camera angle. Do not copy the plain background of the figures. No text or letters in the image.`,
+    `Each of these characters must look exactly like their figure: same face, hairstyle, body, clothes and colors. If the scene text describes their looks differently, follow the figure. The figures show a neutral face only as a reference: here give them the strong, exaggerated cartoon emotion the scene calls for, clearly visible in the eyes, eyebrows, mouth and body language, with a new pose and camera angle. Do not copy the plain background of the figures. One single continuous shot: each character appears only once. No collage, no split panels, no duplicate faces. No text or letters in the image.`,
   ].join("\n");
 }
 
-/** Перерисовывает по образцам героев. agreedUsd — цена, которую подтвердил пользователь. */
+/** Перерисовывает сцены, кроме отмеченных «Не менять». agreedUsd — цена, которую подтвердил пользователь. */
 export async function enqueueRedraw(projectId: string, sceneIds: string[], agreedUsd: number) {
   const [heroes, settings, scenes, active] = await Promise.all([
     getHeroes(),
     getSettings(),
-    db.scene.findMany({ where: { projectId, id: { in: sceneIds } }, orderBy: { order: "asc" } }),
+    db.scene.findMany({ where: { projectId, id: { in: sceneIds }, locked: false }, orderBy: { order: "asc" } }),
     db.job.findMany({ where: { projectId, type: { in: ["image", "video"] }, status: { in: ["pending", "running"] } }, select: { sceneId: true } }),
   ]);
   const busy = new Set(active.map((j) => j.sceneId));
@@ -360,7 +360,7 @@ export async function enqueueForProject(projectId: string, types: ("tts" | "imag
       if (busy.has(`${s.id}:${type}`)) continue;
       if (onlyMissing && (type === "tts" ? s.audioPath : s.imagePath)) continue;
       if (type === "tts" && !s.text.trim()) continue;
-      if (type === "image" && !s.visualPrompt.trim()) continue;
+      if (type === "image" && (!s.visualPrompt.trim() || (s.locked && s.imagePath))) continue;
       data.push({ projectId, sceneId: s.id, type });
     }
   }
