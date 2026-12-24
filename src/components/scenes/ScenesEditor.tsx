@@ -209,7 +209,7 @@ export function ScenesEditor({
           Сцен пока нет. Напишите сценарий в «AI-сценаристе» и нажмите «Применить к сценам проекта» или добавьте сцену вручную.
         </div>
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext id="scenes" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={scenes.map((s) => s.id)} strategy={verticalListSortingStrategy}>
             <ol className="grid gap-3">
               {current.map((s, i) => (
