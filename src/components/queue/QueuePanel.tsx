@@ -24,7 +24,7 @@ export type RenderInfo = {
   missingAudio: number;
   missingImages: number;
   music: string[];
-  settings: { renderMusic: string; musicVolume: string; subtitles: string };
+  settings: { renderMusic: string; musicVolume: string; subtitles: string; subtitlePosition: string };
   shorts: boolean;
   ffmpeg: boolean;
 };
@@ -251,6 +251,7 @@ function RenderSection({
   const [music, setMusic] = useState(info.settings.renderMusic);
   const [volume, setVolume] = useState(Number(info.settings.musicVolume) || 0.25);
   const [subs, setSubs] = useState(info.settings.subtitles);
+  const [subsPosition, setSubsPosition] = useState(info.settings.subtitlePosition);
   const [folderNote, setFolderNote] = useState<string | null>(null);
   const running = job && (job.status === "pending" || job.status === "running");
   const lastDone = job?.status;
@@ -260,7 +261,7 @@ function RenderSection({
   }, [lastDone, router]);
 
   async function start() {
-    await saveRenderSettings({ renderMusic: music, musicVolume: String(volume), subtitles: subs });
+    await saveRenderSettings({ renderMusic: music, musicVolume: String(volume), subtitles: subs, subtitlePosition: subsPosition });
     onStart();
   }
 
@@ -299,10 +300,16 @@ function RenderSection({
         <label>
           <span className="label">Субтитры</span>
           <select className="field" value={subs} onChange={(e) => setSubs(e.target.value)}>
-            <option value="auto">Авто (крупные по центру для Shorts)</option>
+            <option value="auto">Авто (крупные, только для Shorts)</option>
             <option value="on">Включить</option>
             <option value="off">Выключить</option>
           </select>
+          {info.shorts && subs !== "off" && (
+            <select className="field mt-2" aria-label="Место субтитров" value={subsPosition} onChange={(e) => setSubsPosition(e.target.value)}>
+              <option value="low">Ниже лиц</option>
+              <option value="center">Посередине кадра</option>
+            </select>
+          )}
         </label>
       </div>
 

@@ -15,6 +15,8 @@ export const SETTING_DEFAULTS = {
   musicVolume: "0.25",
   // "auto" — субтитры только для Shorts, "on", "off"
   subtitles: "auto",
+  // место субтитров в Shorts: "low" — ниже лиц, "center" — посередине кадра
+  subtitlePosition: "low",
   // @username канала или числовой id (-100…)
   telegramChat: "",
   // поисковые запросы для «Трендов», по одному на строку

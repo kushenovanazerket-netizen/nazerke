@@ -78,12 +78,13 @@ export async function sendToTelegram(caption: string) {
   await enqueueTelegram(await projectId(), caption.trim().slice(0, CAPTION_LIMIT));
 }
 
-export async function saveRenderSettings(values: { renderMusic: string; musicVolume: string; subtitles: string }) {
+export async function saveRenderSettings(values: { renderMusic: string; musicVolume: string; subtitles: string; subtitlePosition: string }) {
   const vol = Math.min(1, Math.max(0, Number(values.musicVolume) || 0));
   await setSettings({
     renderMusic: values.renderMusic || "auto",
     musicVolume: String(vol),
     subtitles: ["auto", "on", "off"].includes(values.subtitles) ? values.subtitles : "auto",
+    subtitlePosition: values.subtitlePosition === "center" ? "center" : "low",
   });
 }
 

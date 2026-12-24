@@ -63,7 +63,12 @@ export default async function QueuePage() {
             missingAudio,
             missingImages,
             music: await listMusic(),
-            settings: { renderMusic: settings.renderMusic, musicVolume: settings.musicVolume, subtitles: settings.subtitles },
+            settings: {
+              renderMusic: settings.renderMusic,
+              musicVolume: settings.musicVolume,
+              subtitles: settings.subtitles,
+              subtitlePosition: settings.subtitlePosition,
+            },
             shorts: project.format === "shorts",
             ffmpeg: ffmpeg.installed,
           }}

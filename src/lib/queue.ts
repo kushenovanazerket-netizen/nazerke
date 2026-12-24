@@ -199,7 +199,7 @@ function heroPrompt(scene: string, cast: Hero[]) {
   return [
     cast.map((h, i) => `Figure ${i + 1} shows ${h.name}.`).join(" "),
     `Draw a new cartoon scene: ${scene}`,
-    `Each of these characters must look exactly like their figure: same face, hairstyle, body, clothes and colors. If the scene text describes their looks differently, follow the figure. Give them new poses, emotions and camera angles that fit the scene, and do not copy the plain background of the figures. No text or letters in the image.`,
+    `Each of these characters must look exactly like their figure: same face, hairstyle, body, clothes and colors. If the scene text describes their looks differently, follow the figure. The figures show a neutral face only as a reference: here give them the strong, exaggerated cartoon emotion the scene calls for, clearly visible in the eyes, eyebrows, mouth and body language, with a new pose and camera angle. Do not copy the plain background of the figures. No text or letters in the image.`,
   ].join("\n");
 }
 
@@ -267,8 +267,8 @@ async function runVideo(job: Job) {
 
 function motionPrompt(visual: string, narration: string) {
   return [
-    "Animate this picture as a scene of a 2D cartoon. The characters act: they move their bodies, turn, gesture, blink and change facial expression. The surroundings move too: wind, snow, water, fire, smoke or light where they are present. One continuous shot with a gentle camera move.",
-    "Keep the drawing style, faces, clothes and colors exactly as in the picture. No text, no captions, no new characters, nobody talks to the camera.",
+    "Animate this picture as a scene of a 2D cartoon. The characters act with strong, exaggerated cartoon emotion that fits this moment of the story. Start from the emotion in the picture and let it grow: eyes widen or narrow, eyebrows and mouth move, breathing is visible, and the whole body shows the feeling through posture, hands and gestures (for example trembling, flinching, clutching, leaning in). Their movements are clear and purposeful, never a frozen pose. The surroundings move too: wind, snow, water, fire, smoke or light where they are present. One continuous shot with a gentle camera move.",
+    "Keep the drawing style, clothes, colors and each character's identity exactly as in the picture; only expression and pose change. No text, no captions, no new characters, nobody talks to the camera.",
     visual.trim() && `The picture: ${visual.trim()}`,
     narration.trim() && `What happens at this moment of the story: ${narration.trim()}`,
   ]

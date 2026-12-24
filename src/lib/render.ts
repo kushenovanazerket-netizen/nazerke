@@ -20,6 +20,10 @@ const MAX_SLOWDOWN = 1.5;
 /** Сколько сцен рендерить одновременно. */
 const PARALLEL = Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2)));
 
+/** Отступы субтитров в Shorts, px: снизу и справа кадр закрывают название и кнопки YouTube. */
+const SHORTS_BOTTOM = 500;
+const SHORTS_SIDE = 190;
+
 const MUSIC_EXT = new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg"]);
 
 export async function listMusic() {
@@ -67,11 +71,44 @@ function assText(t: string) {
   return t.replace(/[{}]/g, "").replace(/\\/g, "").replace(/\s+/g, " ").trim();
 }
 
+const ABBREVIATION = /^(?:mr|mrs|ms|dr|st|vs|prof|sgt|capt|lt|\p{L})\.$/iu;
+
+/** Конец предложения: точка перед строчной буквой, инициалы и сокращения вроде «Dr.» не считаются. */
+function endsSentence(word: string, next: string) {
+  const bare = word.replace(/["'»”’)\]]+$/, "");
+  if (!/[.!?…]$/.test(bare) || ABBREVIATION.test(bare)) return false;
+  return !/^["'«“‘(\[]*\p{Ll}/u.test(next);
+}
+
+/** Делит текст на фразы до maxWords слов. Фраза не переходит в следующее предложение, длинные предложения делятся поровну. */
+export function splitCaptions(text: string, maxWords: number) {
+  const words = assText(text).split(" ").filter(Boolean);
+  const out: { text: string; last: boolean }[] = [];
+  let sentence: string[] = [];
+  words.forEach((word, i) => {
+    sentence.push(word);
+    if (i < words.length - 1 && !endsSentence(word, words[i + 1])) return;
+    const parts = Math.ceil(sentence.length / maxWords);
+    for (let p = 0; p < parts; p++) {
+      const from = Math.round((p * sentence.length) / parts);
+      const to = Math.round(((p + 1) * sentence.length) / parts);
+      out.push({ text: sentence.slice(from, to).join(" "), last: p === parts - 1 });
+    }
+    sentence = [];
+  });
+  return out;
+}
+
+/** Пауза диктора в конце предложения, в «буквах». */
+const PAUSE_CHARS = 5;
+
 /** Субтитры ASS: короткие фразы, время делится пропорционально длине текста. */
-export function buildAss(scenes: { text: string; start: number; speech: number }[], w: number, h: number, shorts: boolean) {
+export function buildAss(scenes: { text: string; start: number; speech: number }[], w: number, h: number, shorts: boolean, position: string) {
   const size = shorts ? 84 : 56;
-  const align = shorts ? 5 : 2;
-  const marginV = shorts ? 0 : 70;
+  const middle = shorts && position === "center";
+  const align = middle ? 5 : 2;
+  const marginV = middle ? 0 : shorts ? SHORTS_BOTTOM : 70;
+  const marginH = shorts && !middle ? SHORTS_SIDE : 80;
   const maxWords = shorts ? 4 : 9;
   const header = `[Script Info]
 ScriptType: v4.00+
@@ -82,22 +119,21 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${shorts ? 6 : 4},2,${align},80,80,${marginV},1
+Style: Default,Arial,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${shorts ? 6 : 4},2,${align},${marginH},${marginH},${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
   const lines: string[] = [];
   for (const sc of scenes) {
-    const words = assText(sc.text).split(" ").filter(Boolean);
-    if (!words.length || sc.speech <= 0) continue;
-    const chunks: string[] = [];
-    for (let i = 0; i < words.length; i += maxWords) chunks.push(words.slice(i, i + maxWords).join(" "));
-    const totalChars = chunks.reduce((s, c) => s + c.length, 0);
+    const chunks = splitCaptions(sc.text, maxWords);
+    if (!chunks.length || sc.speech <= 0) continue;
+    const weight = (c: { text: string; last: boolean }) => c.text.length + (c.last ? PAUSE_CHARS : 0);
+    const totalWeight = chunks.reduce((s, c) => s + weight(c), 0);
     let t = sc.start;
     for (const c of chunks) {
-      const d = (sc.speech * c.length) / totalChars;
-      const text = shorts ? c.toUpperCase() : c;
+      const d = (sc.speech * weight(c)) / totalWeight;
+      const text = shorts ? c.text.toUpperCase() : c.text;
       lines.push(`Dialogue: 0,${assTime(t)},${assTime(t + d)},Default,,0,0,0,,${text}`);
       t += d;
     }
@@ -227,7 +263,7 @@ export async function renderProject(project: Project, scenes: Scene[], settings:
       start: durs.slice(0, i).reduce((a, b) => a + b, 0),
       speech: Math.min(durs[i], s.audioSeconds ?? durs[i]),
     }));
-    await writeFile(path.join(tmp, "subs.ass"), buildAss(timed, W, H, shorts));
+    await writeFile(path.join(tmp, "subs.ass"), buildAss(timed, W, H, shorts, settings.subtitlePosition));
   }
   const music = await pickMusic(settings.renderMusic);
   const vol = Math.min(1, Math.max(0, Number(settings.musicVolume) || 0.25));
