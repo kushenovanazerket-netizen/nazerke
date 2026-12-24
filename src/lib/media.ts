@@ -25,8 +25,8 @@ export async function estimateMp3Duration(file: string) {
   return size / (128_000 / 8);
 }
 
-/** Приводит картинку к точному размеру (масштаб + обрезка по центру) через ffmpeg. */
-export async function fitImage(file: string, width: number, height: number) {
+/** Приводит картинку к точному размеру через ffmpeg: обрезает по центру или, с pad, дополняет светлыми полями. */
+export async function fitImage(file: string, width: number, height: number, pad = false) {
   const tmp = file.replace(/(\.\w+)$/, ".fit$1");
   try {
     await run(
@@ -35,7 +35,11 @@ export async function fitImage(file: string, width: number, height: number) {
         "-y",
         "-loglevel", "error",
         "-i", file,
-        "-vf", `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`,
+        "-vf",
+        pad
+          ? `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:-1:-1:color=0xE6E6E6`
+          : `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`,
+        "-frames:v", "1",
         "-q:v", "2",
         tmp,
       ],

@@ -22,6 +22,9 @@ export async function GET() {
       progress: j.progress,
       attempts: j.attempts,
       error: j.error,
+      sceneId: j.sceneId,
+      // оживление можно повторить бесплатно, только если fal.ai уже принял запрос
+      canRetry: j.type !== "video" || Boolean(j.payload?.includes("statusUrl")),
       scene: j.sceneId ? (index.get(j.sceneId) ?? null) : null,
     })),
   });

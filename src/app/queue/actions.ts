@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getCurrentProject } from "@/lib/current-project";
 import { spawn } from "node:child_process";
-import { enqueueForProject, enqueueRender, enqueueScene, enqueueTelegram, ensureWorker, retryJob } from "@/lib/queue";
+import { enqueueForProject, enqueueRedraw, enqueueRender, enqueueScene, enqueueTelegram, enqueueVideos, ensureWorker, retryJob } from "@/lib/queue";
 import { projectDir } from "@/lib/paths";
 import { setSettings } from "@/lib/settings";
 import { CAPTION_LIMIT } from "@/lib/format";
+import { videoModel } from "@/lib/video-models";
 
 type MediaJob = "tts" | "image";
 
@@ -28,15 +29,34 @@ export async function enqueueOne(sceneId: string, type: MediaJob) {
   revalidatePath("/scenes");
 }
 
+/** Платное действие: вызывается только после подтверждения цены agreedUsd. */
+export async function animateScenes(sceneIds: string[], modelId: string, agreedUsd: number): Promise<{ count: number; error?: string }> {
+  try {
+    await setSettings({ videoModel: videoModel(modelId).id });
+    return { count: await enqueueVideos(await projectId(), sceneIds, modelId, agreedUsd) };
+  } catch (e) {
+    return { count: 0, error: e instanceof Error ? e.message : "Не удалось запустить" };
+  }
+}
+
+/** Платное действие: вызывается только после подтверждения цены agreedUsd. */
+export async function redrawScenes(sceneIds: string[], agreedUsd: number): Promise<{ count: number; error?: string }> {
+  try {
+    return { count: await enqueueRedraw(await projectId(), sceneIds, agreedUsd) };
+  } catch (e) {
+    return { count: 0, error: e instanceof Error ? e.message : "Не удалось запустить" };
+  }
+}
+
 export async function retry(jobId: string) {
   await retryJob(jobId);
 }
 
 export async function retryAllErrors() {
   const id = await projectId();
-  // Отправку в Telegram повторяют только вручную, чтобы не опубликовать видео дважды.
+  // Отправку в Telegram и оживление повторяют только вручную: первое публикует, второе стоит денег.
   await db.job.updateMany({
-    where: { projectId: id, status: "error", type: { not: "telegram" } },
+    where: { projectId: id, status: "error", type: { notIn: ["telegram", "video"] } },
     data: { status: "pending", attempts: 0, progress: 0, error: null, runAfter: null },
   });
   await ensureWorker();

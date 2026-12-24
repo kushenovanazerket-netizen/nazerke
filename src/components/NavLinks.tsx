@@ -12,6 +12,7 @@ import {
   ListChecks,
   Settings,
   TrendingUp,
+  Users,
 } from "lucide-react";
 
 export const NAV_ITEMS = [
@@ -19,6 +20,7 @@ export const NAV_ITEMS = [
   { href: "/project", label: "Проект", icon: FolderOpen },
   { href: "/trends", label: "Тренды", icon: TrendingUp },
   { href: "/writer", label: "AI-сценарист", icon: Sparkles },
+  { href: "/characters", label: "Персонажи", icon: Users },
   { href: "/scenes", label: "Сцены", icon: Clapperboard },
   { href: "/timeline", label: "Таймлайн", icon: GanttChart },
   { href: "/design", label: "Оформление", icon: Palette },

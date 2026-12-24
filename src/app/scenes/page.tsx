@@ -2,6 +2,8 @@ import { getCurrentProject } from "@/lib/current-project";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { NoProject } from "@/components/NoProject";
+import { getHeroes } from "@/lib/characters";
+import { getSettings } from "@/lib/settings";
 import { ScenesEditor } from "@/components/scenes/ScenesEditor";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +29,12 @@ export default async function ScenesPage() {
       audioPath: true,
       audioSeconds: true,
       imagePath: true,
+      imageRefs: true,
+      videoPath: true,
       updatedAt: true,
     },
   });
+  const settings = await getSettings();
   return (
     <>
       <PageHeader title="Сцены" subtitle={`${project.name} · изменения сохраняются автоматически`} />
@@ -38,6 +43,10 @@ export default async function ScenesPage() {
           key={scenes.map((s) => `${s.id}:${s.seconds}:${s.audioPath}:${s.imagePath}`).join()}
           projectId={project.id}
           initial={scenes.map(({ updatedAt, ...s }) => ({ ...s, version: updatedAt.getTime() }))}
+          heroes={await getHeroes()}
+          falModel={settings.falModel}
+          videoModel={settings.videoModel}
+          hasFalKey={Boolean(process.env.FAL_KEY?.trim())}
           targetSeconds={project.targetSeconds}
         />
       </div>

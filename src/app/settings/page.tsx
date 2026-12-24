@@ -72,7 +72,7 @@ export default async function SettingsPage() {
           )}
         </section>
 
-        <form action={saveGenerationSettings} className="panel grid gap-4 p-5">
+        <form key={`${settings.elevenVoiceId}:${settings.elevenModel}:${settings.falModel}`} action={saveGenerationSettings} className="panel grid gap-4 p-5">
           <h2 className="font-semibold text-white">Генерация</h2>
           <div>
             <span className="label">Голос ElevenLabs</span>

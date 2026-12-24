@@ -1,10 +1,15 @@
 import { db } from "./db";
+import { DEFAULT_VIDEO_MODEL } from "./video-models";
 
 export const SETTING_DEFAULTS = {
   elevenVoiceId: "",
   elevenVoiceName: "",
   elevenModel: "eleven_multilingual_v2",
   falModel: "fal-ai/flux/dev",
+  // id из video-models.ts
+  videoModel: DEFAULT_VIDEO_MODEL as string,
+  // служебное: Er и Ai уже добавлены в «Персонажи»
+  heroesSeeded: "",
   // "auto" — случайный трек из /music, "none" — без музыки, иначе имя файла
   renderMusic: "auto",
   musicVolume: "0.25",

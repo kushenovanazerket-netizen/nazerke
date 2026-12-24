@@ -27,9 +27,10 @@ export async function saveGenerationSettings(form: FormData) {
   const elevenModel = String(form.get("elevenModel") ?? "");
   const falModel = String(form.get("falModel") ?? "");
   const manualId = String(form.get("elevenVoiceManual") ?? "").trim();
+  // Пустое поле не стирает голос: список мог просто не загрузиться.
+  const picked = manualId ? { id: manualId, name: manualId } : { id: voiceId.trim(), name: nameParts.join("|") };
   await setSettings({
-    elevenVoiceId: manualId || voiceId.trim(),
-    elevenVoiceName: manualId ? manualId : nameParts.join("|"),
+    ...(picked.id ? { elevenVoiceId: picked.id, elevenVoiceName: picked.name } : {}),
     ...(ELEVEN_MODELS.some((m) => m.id === elevenModel) ? { elevenModel } : {}),
     ...(FAL_MODELS.some((m) => m.id === falModel) ? { falModel } : {}),
   });

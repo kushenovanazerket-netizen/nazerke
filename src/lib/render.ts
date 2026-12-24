@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, rm, writeFile, rename } from "node:fs/promises";
 import type { Project, Scene } from "@prisma/client";
 import { runFfmpeg } from "./ffmpeg";
+import { probeDuration } from "./media";
 import { MUSIC_DIR, projectDir } from "./paths";
 import type { Settings } from "./settings";
 
@@ -14,6 +15,8 @@ const XFADE = 0.5;
 const GROUP = 10;
 /** Максимальный зум Ken Burns. */
 const ZOOM = 0.08;
+/** Во сколько раз можно замедлить клип, чтобы он дотянулся до конца сцены. Дальше держим последний кадр. */
+const MAX_SLOWDOWN = 1.5;
 /** Сколько сцен рендерить одновременно. */
 const PARALLEL = Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2)));
 
@@ -139,7 +142,21 @@ export async function renderProject(project: Project, scenes: Scene[], settings:
     const zoomIn = i % 2 === 0;
     const z = zoomIn ? `1+${ZOOM}*on/${frames}` : `${1 + ZOOM}-${ZOOM}*on/${frames}`;
     const clip = path.join(tmp, `clip_${i}.mp4`);
-    if (img && existsSync(img)) {
+    const moving = s.videoPath ? path.join(dir, s.videoPath) : null;
+    const movingLen = moving && existsSync(moving) ? await probeDuration(moving) : null;
+    if (moving && movingLen) {
+      const slow = Math.min(MAX_SLOWDOWN, Math.max(1, len / movingLen));
+      await runFfmpeg(
+        [
+          "-i", moving,
+          "-vf",
+          `setpts=${r3(slow)}*(PTS-STARTPTS),scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1,` +
+            `fps=${FPS},tpad=stop_mode=clone:stop_duration=${r3(len)},format=yuv420p`,
+          "-frames:v", String(frames), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-threads", "2", clip,
+        ],
+        { duration: len, onProgress: (f) => bump(i, f * 0.9) },
+      );
+    } else if (img && existsSync(img)) {
       await runFfmpeg(
         [
           "-loop", "1", "-framerate", String(FPS), "-t", String(r3(len)), "-i", img,

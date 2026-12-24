@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Film, Mic, ImageIcon } from "lucide-react";
+import { Film, Mic, ImageIcon, Clapperboard } from "lucide-react";
 import { getCurrentProject } from "@/lib/current-project";
 import { NavLinks } from "./NavLinks";
 
@@ -42,6 +42,12 @@ export async function Sidebar() {
               <ImageIcon size={13} className="text-ink-300" /> Картинки
             </span>
             <span className="tabular-nums text-white">{project ? project.imagesCount : "—"} шт.</span>
+          </div>
+          <div className="flex items-center justify-between text-ink-200">
+            <span className="flex items-center gap-2">
+              <Clapperboard size={13} className="text-ink-300" /> Оживление
+            </span>
+            <span className="tabular-nums text-white">{project ? `≈ $${project.videoCost.toFixed(2)}` : "—"}</span>
           </div>
         </div>
       </div>

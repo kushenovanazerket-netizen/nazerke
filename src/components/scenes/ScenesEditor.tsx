@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   DndContext,
   closestCenter,
@@ -18,9 +19,13 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertTriangle, AudioLines, GripVertical, ImageIcon, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, AudioLines, Clapperboard, GripVertical, ImageIcon, Loader2, Plus, Trash2 } from "lucide-react";
 import { addScene, deleteScene, reorderScenes, updateScene } from "@/app/scenes/actions";
-import { enqueueOne } from "@/app/queue/actions";
+import { animateScenes, enqueueOne, redrawScenes } from "@/app/queue/actions";
+import { formatUsd, maxCost } from "@/lib/video-models";
+import { castFor, castKey, sceneImageCost, type Hero } from "@/lib/cast";
+import { HeroBar } from "./HeroBar";
+import { AnimateBar } from "./AnimateBar";
 import { HOOK_MAX_SECONDS } from "@/lib/script";
 import { formatDuration } from "@/lib/format";
 
@@ -32,25 +37,98 @@ export type SceneData = {
   audioPath?: string | null;
   audioSeconds?: number | null;
   imagePath?: string | null;
+  imageRefs?: string;
+  videoPath?: string | null;
   version?: number;
 };
+
+type MediaJob = { sceneId: string; type: string; status: "pending" | "running" | "done" | "error"; progress: number; error: string | null };
 
 export function ScenesEditor({
   projectId,
   initial,
   targetSeconds,
+  heroes,
+  falModel,
+  videoModel,
+  hasFalKey,
 }: {
   projectId: string;
   initial: SceneData[];
   targetSeconds: number;
+  heroes: Hero[];
+  falModel: string;
+  videoModel: string;
+  hasFalKey: boolean;
 }) {
+  const router = useRouter();
+  const [model, setModel] = useState(videoModel);
+  const [videoJobs, setVideoJobs] = useState<Map<string, MediaJob>>(new Map());
+  const [drawing, setDrawing] = useState<Set<string>>(new Set());
+  const doneCount = useRef<number | null>(null);
   const [scenes, setScenes] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const [, start] = useTransition();
+  const [saving, start] = useTransition();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+
+  // Файлы берём из свежих данных сервера, а не из состояния: они появляются, пока страница открыта.
+  const files = new Map(initial.map((s) => [s.id, s]));
+  const live = (s: SceneData): SceneData => {
+    const f = files.get(s.id);
+    return f ? { ...s, imagePath: f.imagePath, imageRefs: f.imageRefs, videoPath: f.videoPath, version: f.version } : s;
+  };
+
+  const loadJobs = useCallback(async () => {
+    const res = await fetch("/api/queue", { cache: "no-store" }).catch(() => null);
+    if (!res?.ok) return;
+    const jobs = ((await res.json()).jobs as MediaJob[]).filter((j) => (j.type === "video" || j.type === "image") && j.sceneId);
+    setVideoJobs(new Map(jobs.filter((j) => j.type === "video").map((j) => [j.sceneId, j])));
+    setDrawing(new Set(jobs.filter((j) => j.type === "image" && (j.status === "pending" || j.status === "running")).map((j) => j.sceneId)));
+    const done = jobs.filter((j) => j.status === "done").length;
+    if (doneCount.current !== null && done > doneCount.current) router.refresh();
+    doneCount.current = done;
+  }, [router]);
+
+  const working = drawing.size > 0 || [...videoJobs.values()].some((j) => j.status === "pending" || j.status === "running");
+  useEffect(() => {
+    const first = setTimeout(loadJobs, 0);
+    const timer = working ? setInterval(loadJobs, 3000) : undefined;
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [loadJobs, working]);
+
+  const isActive = (id: string) => ["pending", "running"].includes(videoJobs.get(id)?.status ?? "");
+  const current = scenes.map(live);
+  const ready = current.filter((s) => s.imagePath && !s.videoPath && !isActive(s.id) && !drawing.has(s.id));
+  // Картинки, где герои нарисованы не по утверждённым образам
+  const outdated = current.filter((s) => {
+    const key = castKey(castFor(s.visualPrompt, heroes));
+    return s.imagePath && key && s.imageRefs !== key && !isActive(s.id) && !drawing.has(s.id);
+  });
+  const imageCost = (s: SceneData) => sceneImageCost(s.visualPrompt, heroes, falModel);
+  const redrawCost = outdated.reduce((sum, s) => sum + imageCost(s), 0);
+  const cost = ready.reduce((sum, s) => sum + maxCost(s.seconds, model), 0);
+
+  function animate(list: SceneData[]) {
+    run(async () => {
+      const r = await animateScenes(list.map((s) => s.id), model, list.reduce((sum, s) => sum + maxCost(s.seconds, model), 0));
+      if (r.error) throw new Error(r.error);
+      await loadJobs();
+    });
+  }
+
+  function redraw() {
+    run(async () => {
+      const r = await redrawScenes(outdated.map((s) => s.id), redrawCost);
+      if (r.error) throw new Error(r.error);
+      await loadJobs();
+    });
+  }
 
   const total = scenes.reduce((s, x) => s + x.seconds, 0);
 
@@ -107,6 +185,25 @@ export function ScenesEditor({
         </button>
       </div>
 
+      {scenes.length > 0 &&
+        (hasFalKey ? (
+          <>
+          <HeroBar heroes={heroes} outdated={outdated.length} cost={redrawCost} busy={saving} onRedraw={redraw} />
+          <AnimateBar
+            model={model}
+            onModel={setModel}
+            ready={ready.length}
+            animated={current.filter((s) => s.videoPath).length}
+            total={scenes.length}
+            cost={cost}
+            busy={saving}
+            onStart={() => animate(ready)}
+          />
+          </>
+        ) : (
+          <p className="text-sm text-amber-300">FAL_KEY не задан в .env.local, оживить сцены нельзя.</p>
+        ))}
+
       {scenes.length === 0 ? (
         <div className="panel p-10 text-center text-sm text-ink-300">
           Сцен пока нет. Напишите сценарий в «AI-сценаристе» и нажмите «Применить к сценам проекта» или добавьте сцену вручную.
@@ -115,12 +212,19 @@ export function ScenesEditor({
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={scenes.map((s) => s.id)} strategy={verticalListSortingStrategy}>
             <ol className="grid gap-3">
-              {scenes.map((s, i) => (
+              {current.map((s, i) => (
                 <SceneRow
                   key={s.id}
                   projectId={projectId}
                   scene={s}
                   index={i}
+                  cast={castFor(s.visualPrompt, heroes).map((h) => h.name)}
+                  drawing={drawing.has(s.id)}
+                  imagePrice={imageCost(s)}
+                  job={videoJobs.get(s.id)}
+                  price={hasFalKey ? maxCost(s.seconds, model) : null}
+                  onQueued={() => void loadJobs()}
+                  onAnimate={() => animate([s])}
                   onChange={(f) => patch(s.id, f)}
                   onSave={(f) => run(() => updateScene(s.id, f))}
                   onDelete={() => {
@@ -142,6 +246,13 @@ function SceneRow({
   projectId,
   scene,
   index,
+  cast,
+  drawing,
+  imagePrice,
+  onQueued,
+  job,
+  price,
+  onAnimate,
   onChange,
   onSave,
   onDelete,
@@ -150,6 +261,13 @@ function SceneRow({
   projectId: string;
   scene: SceneData;
   index: number;
+  cast: string[];
+  drawing: boolean;
+  imagePrice: number;
+  onQueued: () => void;
+  job?: MediaJob;
+  price: number | null;
+  onAnimate: () => void;
   onChange: (f: Partial<SceneData>) => void;
   onSave: (f: Partial<SceneData>) => void;
   onDelete: () => void;
@@ -159,10 +277,12 @@ function SceneRow({
   const hookTooLong = index === 0 && scene.seconds > HOOK_MAX_SECONDS;
   const words = scene.text.trim() ? scene.text.trim().split(/\s+/).length : 0;
   const [queued, setQueued] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const animating = job?.status === "pending" || job?.status === "running";
   const media = (p: string) => `/api/media/${projectId}/${p}?v=${scene.version ?? 0}`;
   const queue = (type: "tts" | "image") => {
-    setQueued(type === "tts" ? "Озвучка в очереди" : "Картинка в очереди");
-    void enqueueOne(scene.id, type);
+    if (type === "tts") setQueued("Озвучка в очереди");
+    void enqueueOne(scene.id, type).then(onQueued);
   };
 
   return (
@@ -241,6 +361,9 @@ function SceneRow({
               нет картинки
             </span>
           )}
+          {scene.videoPath && (
+            <video src={media(scene.videoPath)} controls muted loop playsInline preload="metadata" className="h-40 rounded-md border border-accent/50 bg-black" />
+          )}
           {scene.audioPath ? (
             <div className="flex items-center gap-2">
               <audio controls preload="none" src={media(scene.audioPath)} className="h-9 w-64" />
@@ -252,15 +375,41 @@ function SceneRow({
             <span className="text-xs text-ink-300">нет озвучки</span>
           )}
           <span className="ml-auto flex items-center gap-1.5">
+            {cast.length > 0 && <span className="text-xs text-emerald-300">Герои: {cast.join(", ")}</span>}
+            {drawing && <span className="text-xs text-accent">Рисуется…</span>}
             {queued && <span className="text-xs text-accent">{queued}</span>}
             <button className="btn-ghost px-2.5 py-1 text-xs" onClick={() => queue("tts")} disabled={!scene.text.trim()}>
               <AudioLines size={13} /> {scene.audioPath ? "Переозвучить" : "Озвучить"}
             </button>
-            <button className="btn-ghost px-2.5 py-1 text-xs" onClick={() => queue("image")} disabled={!scene.visualPrompt.trim()}>
-              <ImageIcon size={13} /> {scene.imagePath ? "Новая картинка" : "Картинка"}
+            <button className="btn-ghost px-2.5 py-1 text-xs" onClick={() => queue("image")} disabled={!scene.visualPrompt.trim() || drawing || animating}>
+              <ImageIcon size={13} /> {scene.imagePath ? "Новая картинка" : "Картинка"} · до {formatUsd(imagePrice)}
             </button>
+            {scene.imagePath && price !== null && !confirm && (
+              <button className="btn-ghost px-2.5 py-1 text-xs" onClick={() => setConfirm(true)} disabled={animating || drawing}>
+                {animating ? <Loader2 size={13} className="animate-spin" /> : <Clapperboard size={13} />}
+                {animating ? `Оживает… ${job?.progress ?? 0}%` : `${scene.videoPath ? "Оживить заново" : "Оживить"} · до ${formatUsd(price)}`}
+              </button>
+            )}
           </span>
         </div>
+        {confirm && price !== null && (
+          <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-amber-200">
+            С баланса fal.ai спишется до {formatUsd(price)}. Оживить эту сцену?
+            <button
+              className="btn-primary px-3 py-1 text-xs"
+              onClick={() => {
+                setConfirm(false);
+                onAnimate();
+              }}
+            >
+              Да, оживить
+            </button>
+            <button className="btn-ghost px-3 py-1 text-xs" onClick={() => setConfirm(false)}>
+              Отмена
+            </button>
+          </div>
+        )}
+        {job?.status === "error" && <p className="text-right text-xs text-red-300">Не оживилась: {job.error}</p>}
       </div>
     </li>
   );

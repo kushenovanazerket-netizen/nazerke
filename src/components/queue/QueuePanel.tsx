@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AudioLines, Check, ImageIcon, Loader2, RotateCcw, Sparkles, Trash2, X, Clock, Film, FolderOpen, Send } from "lucide-react";
+import { AudioLines, Check, ImageIcon, Loader2, RotateCcw, Sparkles, Trash2, X, Clock, Film, FolderOpen, Send, Clapperboard } from "lucide-react";
 import {
   cancelPending,
   clearFinished,
@@ -13,6 +13,7 @@ import {
   saveRenderSettings,
   startRender,
 } from "@/app/queue/actions";
+import { formatUsd } from "@/lib/video-models";
 import { TelegramSection, type TelegramInfo } from "./TelegramSection";
 
 export type RenderInfo = {
@@ -30,11 +31,13 @@ export type RenderInfo = {
 
 export type JobView = {
   id: string;
-  type: "tts" | "image" | "render" | "telegram";
+  type: "tts" | "image" | "video" | "render" | "telegram";
   status: "pending" | "running" | "done" | "error";
   progress: number;
   attempts: number;
   error: string | null;
+  sceneId: string | null;
+  canRetry: boolean;
   scene: { n: number; text: string } | null;
 };
 
@@ -48,11 +51,14 @@ const STATUS = {
 export function QueuePanel({
   blockers,
   sceneCount,
+  imageCost,
   render,
   telegram,
 }: {
   blockers: string[];
   sceneCount: number;
+  /** цена картинок в долларах: только недостающие и все */
+  imageCost: { missing: number; all: number };
   render: RenderInfo;
   telegram: TelegramInfo;
 }) {
@@ -125,6 +131,7 @@ export function QueuePanel({
           <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} className="accent-accent" />
           только для сцен без файлов
         </label>
+        <span className="text-xs text-ink-300">Картинки обойдутся до {formatUsd(onlyMissing ? imageCost.missing : imageCost.all)}</span>
         {note && <span className="text-sm text-ink-300">{note}</span>}
       </div>
 
@@ -152,7 +159,7 @@ export function QueuePanel({
           <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${overall}%` }} />
         </div>
         <p className="mt-2 text-xs text-ink-300">
-          Одновременно не больше 2 запросов к ElevenLabs и 2 к fal.ai. При ошибке задача повторяется автоматически до 3 раз.
+          Одновременно не больше 2 запросов к ElevenLabs и 2 к fal.ai. При ошибке озвучка и картинки повторяются автоматически до 3 раз. Оживить сцены можно в разделе «Сцены».
         </p>
       </div>
 
@@ -182,8 +189,8 @@ export function QueuePanel({
                     <td className="px-4 py-2 text-ink-300">{j.scene?.n ?? "—"}</td>
                     <td className="px-2 py-2 text-ink-100">
                       <span className="flex items-center gap-1.5">
-                        {j.type === "tts" ? <AudioLines size={14} /> : j.type === "image" ? <ImageIcon size={14} /> : j.type === "telegram" ? <Send size={14} /> : <Film size={14} />}
-                        {j.type === "tts" ? "Озвучка" : j.type === "image" ? "Картинка" : j.type === "telegram" ? "Telegram" : "Рендер"}
+                        {j.type === "tts" ? <AudioLines size={14} /> : j.type === "image" ? <ImageIcon size={14} /> : j.type === "video" ? <Clapperboard size={14} /> : j.type === "telegram" ? <Send size={14} /> : <Film size={14} />}
+                        {j.type === "tts" ? "Озвучка" : j.type === "image" ? "Картинка" : j.type === "video" ? "Оживление" : j.type === "telegram" ? "Telegram" : "Рендер"}
                       </span>
                     </td>
                     <td className="px-2 py-2">
@@ -210,7 +217,7 @@ export function QueuePanel({
                       )}
                     </td>
                     <td className="px-2 py-2 text-right">
-                      {j.status === "error" && (
+                      {j.status === "error" && j.canRetry && (
                         <button className="rounded p-1 text-ink-200 hover:bg-ink-700" title="Повторить" onClick={() => act(() => retry(j.id))}>
                           <RotateCcw size={14} />
                         </button>

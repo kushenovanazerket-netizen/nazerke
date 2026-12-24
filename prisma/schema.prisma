@@ -28,6 +28,8 @@ model Project {
   // расход по проекту
   elevenChars    Int      @default(0)
   imagesCount    Int      @default(0)
+  // оценка расхода на оживление сцен, доллары
+  videoCost      Float    @default(0)
   // последний рендер final.mp4
   finalAt        DateTime?
   finalSeconds   Float?
@@ -57,6 +59,10 @@ model Scene {
   audioPath    String?
   audioSeconds Float?
   imagePath    String?
+  // образцы героев, по которым нарисована картинка (castKey)
+  imageRefs    String   @default("")
+  // video/<id>.mp4 — оживлённая картинка, заменяет медленный зум
+  videoPath    String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -71,14 +77,14 @@ model Job {
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   sceneId   String?
   scene     Scene?   @relation(fields: [sceneId], references: [id], onDelete: Cascade)
-  // "tts" | "image" | "render" | "telegram"
+  // "tts" | "image" | "video" | "render" | "telegram"
   type      String
   // "pending" | "running" | "done" | "error"
   status    String   @default("pending")
   progress  Int      @default(0)
   attempts  Int      @default(0)
   error     String?
-  // данные задачи (для telegram — подпись к видео)
+  // данные задачи (для telegram — подпись к видео, для video — JSON с моделью и адресом запроса)
   payload   String?
   // не запускать раньше этого времени (пауза перед повтором)
   runAfter  DateTime?
@@ -111,6 +117,18 @@ model TrendVideo {
   notifiedAt   DateTime?
 
   @@index([viewsPerHour])
+}
+
+/// Герой канала, общий для всех проектов.
+model Character {
+  id          String   @id @default(cuid())
+  // имя, по которому героя находят в промпте сцены
+  name        String
+  description String   @default("")
+  // имена файлов в папке characters/: утверждённый образец и новый вариант
+  image       String?
+  candidate   String?
+  createdAt   DateTime @default(now())
 }
 
 model Setting {

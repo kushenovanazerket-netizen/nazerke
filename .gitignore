@@ -48,5 +48,6 @@ next-env.d.ts
 /prisma/*.db-journal
 /projects/*
 !/projects/.gitkeep
+/characters/
 /music/*
 !/music/.gitkeep

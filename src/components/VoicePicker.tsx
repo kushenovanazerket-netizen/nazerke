@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Play, Square } from "lucide-react";
 
 type Voice = { voice_id: string; name: string; category?: string; preview_url?: string; labels?: Record<string, string> };
@@ -9,6 +9,17 @@ export function VoicePicker({ voices, current }: { voices: Voice[]; current: str
   const [value, setValue] = useState(current);
   const [playing, setPlaying] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  const [resets, setResets] = useState(0);
+
+  // После сохранения React сбрасывает форму, и список показывал бы пустой голос. Рисуем его заново.
+  useEffect(() => {
+    const form = root.current?.closest("form");
+    const onReset = () => setTimeout(() => setResets((n) => n + 1), 0);
+    form?.addEventListener("reset", onReset);
+    return () => form?.removeEventListener("reset", onReset);
+  }, []);
+
   const selected = voices.find((v) => v.voice_id === value);
 
   function toggle() {
@@ -26,9 +37,11 @@ export function VoicePicker({ voices, current }: { voices: Voice[]; current: str
   }
 
   return (
-    <div className="flex gap-2">
+    <div ref={root} className="flex gap-2">
+      <input type="hidden" name="elevenVoice" value={selected ? `${selected.voice_id}|${selected.name}` : ""} />
       <select
-        name="elevenVoice"
+        key={resets}
+        aria-label="Голос"
         className="field"
         value={selected ? `${selected.voice_id}|${selected.name}` : ""}
         onChange={(e) => {

@@ -26,3 +26,15 @@ export const DEFAULT_CHARACTERS =
   "Er: an adult man in his mid-twenties, the older brother, short black hair, thick eyebrows, orange puffer jacket, brown backpack. " +
   "Ai: his adult younger sister in her early twenties, long black braid, round face, teal parka, white knit hat. " +
   "Both drawn in the same simple 2D cartoon style, always wearing these clothes.";
+
+/** Те же герои по отдельности — для раздела «Персонажи». */
+export const DEFAULT_HEROES = [
+  {
+    name: "Er",
+    description: "An adult man in his mid-twenties, short black hair, thick eyebrows, orange puffer jacket, brown backpack, dark trousers, boots",
+  },
+  {
+    name: "Ai",
+    description: "An adult woman in her early twenties, long black braid, round face, teal parka, white knit hat, dark trousers, boots",
+  },
+];
