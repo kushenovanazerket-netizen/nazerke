@@ -6,6 +6,7 @@ import type { Project, Scene } from "@prisma/client";
 import { runFfmpeg } from "./ffmpeg";
 import { probeDuration } from "./media";
 import { MUSIC_DIR, projectDir } from "./paths";
+import { isSubtitlePosition, type SubtitlePosition } from "./format";
 import type { Settings } from "./settings";
 
 const FPS = 30;
@@ -20,8 +21,9 @@ const MAX_SLOWDOWN = 1.5;
 /** Сколько сцен рендерить одновременно. */
 const PARALLEL = Math.max(1, Math.min(4, Math.floor(os.cpus().length / 2)));
 
-/** Отступы субтитров в Shorts, px: снизу и справа кадр закрывают название и кнопки YouTube. */
+/** Отступы субтитров в Shorts, px: сверху, снизу и справа кадр закрывают название и кнопки YouTube. */
 const SHORTS_BOTTOM = 500;
+const SHORTS_TOP = 300;
 const SHORTS_SIDE = 190;
 
 const MUSIC_EXT = new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg"]);
@@ -103,12 +105,13 @@ export function splitCaptions(text: string, maxWords: number) {
 const PAUSE_CHARS = 5;
 
 /** Субтитры ASS: короткие фразы, время делится пропорционально длине текста. */
-export function buildAss(scenes: { text: string; start: number; speech: number }[], w: number, h: number, shorts: boolean, position: string) {
+export function buildAss(scenes: { text: string; start: number; speech: number; position: SubtitlePosition }[], w: number, h: number, shorts: boolean) {
   const size = shorts ? 84 : 56;
-  const middle = shorts && position === "center";
-  const align = middle ? 5 : 2;
-  const marginV = middle ? 0 : shorts ? SHORTS_BOTTOM : 70;
-  const marginH = shorts && !middle ? SHORTS_SIDE : 80;
+  const style = (name: string, align: number, marginH: number, marginV: number) =>
+    `Style: ${name},Arial,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${shorts ? 6 : 4},2,${align},${marginH},${marginH},${marginV},1`;
+  const styles = shorts
+    ? [style("low", 2, SHORTS_SIDE, SHORTS_BOTTOM), style("top", 8, SHORTS_SIDE, SHORTS_TOP), style("center", 5, 80, 0)]
+    : [style("low", 2, 80, 70)];
   const maxWords = shorts ? 4 : 9;
   const header = `[Script Info]
 ScriptType: v4.00+
@@ -119,7 +122,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${shorts ? 6 : 4},2,${align},${marginH},${marginH},${marginV},1
+${styles.join("\n")}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -134,7 +137,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for (const c of chunks) {
       const d = (sc.speech * weight(c)) / totalWeight;
       const text = shorts ? c.text.toUpperCase() : c.text;
-      lines.push(`Dialogue: 0,${assTime(t)},${assTime(t + d)},Default,,0,0,0,,${text}`);
+      lines.push(`Dialogue: 0,${assTime(t)},${assTime(t + d)},${shorts ? sc.position : "low"},,0,0,0,,${text}`);
       t += d;
     }
   }
@@ -258,12 +261,14 @@ export async function renderProject(project: Project, scenes: Scene[], settings:
   // 4. Финальная сборка: группы + субтитры + голос + музыка
   const subsOn = settings.subtitles === "on" || (settings.subtitles === "auto" && shorts);
   if (subsOn) {
+    const fallback = isSubtitlePosition(settings.subtitlePosition) ? settings.subtitlePosition : "low";
     const timed = scenes.map((s, i) => ({
+      position: isSubtitlePosition(s.subtitlePosition) ? s.subtitlePosition : fallback,
       text: s.text,
       start: durs.slice(0, i).reduce((a, b) => a + b, 0),
       speech: Math.min(durs[i], s.audioSeconds ?? durs[i]),
     }));
-    await writeFile(path.join(tmp, "subs.ass"), buildAss(timed, W, H, shorts, settings.subtitlePosition));
+    await writeFile(path.join(tmp, "subs.ass"), buildAss(timed, W, H, shorts));
   }
   const music = await pickMusic(settings.renderMusic);
   const vol = Math.min(1, Math.max(0, Number(settings.musicVolume) || 0.25));

@@ -30,6 +30,7 @@ export default async function ScenesPage() {
       audioSeconds: true,
       imagePath: true,
       imageRefs: true,
+      subtitlePosition: true,
       videoPath: true,
       updatedAt: true,
     },
@@ -45,6 +46,7 @@ export default async function ScenesPage() {
           initial={scenes.map(({ updatedAt, ...s }) => ({ ...s, version: updatedAt.getTime() }))}
           heroes={await getHeroes()}
           falModel={settings.falModel}
+          subtitleDefault={project.format === "shorts" && settings.subtitles !== "off" ? settings.subtitlePosition : null}
           videoModel={settings.videoModel}
           hasFalKey={Boolean(process.env.FAL_KEY?.trim())}
           targetSeconds={project.targetSeconds}

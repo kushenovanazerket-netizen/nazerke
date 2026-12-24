@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { enqueueForProject, enqueueRedraw, enqueueRender, enqueueScene, enqueueTelegram, enqueueVideos, ensureWorker, retryJob } from "@/lib/queue";
 import { projectDir } from "@/lib/paths";
 import { setSettings } from "@/lib/settings";
-import { CAPTION_LIMIT } from "@/lib/format";
+import { CAPTION_LIMIT, isSubtitlePosition } from "@/lib/format";
 import { videoModel } from "@/lib/video-models";
 
 type MediaJob = "tts" | "image";
@@ -84,7 +84,7 @@ export async function saveRenderSettings(values: { renderMusic: string; musicVol
     renderMusic: values.renderMusic || "auto",
     musicVolume: String(vol),
     subtitles: ["auto", "on", "off"].includes(values.subtitles) ? values.subtitles : "auto",
-    subtitlePosition: values.subtitlePosition === "center" ? "center" : "low",
+    subtitlePosition: isSubtitlePosition(values.subtitlePosition) ? values.subtitlePosition : "low",
   });
 }
 

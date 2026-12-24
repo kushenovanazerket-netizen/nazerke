@@ -63,6 +63,8 @@ model Scene {
   imageRefs    String   @default("")
   // video/<id>.mp4 — оживлённая картинка, заменяет медленный зум
   videoPath    String?
+  // место субтитров в Shorts: "" — как в настройках рендера, иначе "top" | "low" | "center"
+  subtitlePosition String @default("")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

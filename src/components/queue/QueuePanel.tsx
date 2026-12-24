@@ -13,6 +13,7 @@ import {
   saveRenderSettings,
   startRender,
 } from "@/app/queue/actions";
+import { SUBTITLE_POSITIONS } from "@/lib/format";
 import { formatUsd } from "@/lib/video-models";
 import { TelegramSection, type TelegramInfo } from "./TelegramSection";
 
@@ -306,9 +307,13 @@ function RenderSection({
           </select>
           {info.shorts && subs !== "off" && (
             <select className="field mt-2" aria-label="Место субтитров" value={subsPosition} onChange={(e) => setSubsPosition(e.target.value)}>
-              <option value="low">Ниже лиц</option>
-              <option value="center">Посередине кадра</option>
+              {SUBTITLE_POSITIONS.map((p) => (
+                <option key={p.id} value={p.id}>{p.label}</option>
+              ))}
             </select>
+          )}
+          {info.shorts && subs !== "off" && (
+            <span className="mt-1 block text-xs text-ink-300">Для отдельной сцены место можно поменять в «Сценах», поле «Субтитры».</span>
           )}
         </label>
       </div>

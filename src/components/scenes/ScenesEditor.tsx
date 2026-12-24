@@ -27,7 +27,7 @@ import { castFor, castKey, sceneImageCost, type Hero } from "@/lib/cast";
 import { HeroBar } from "./HeroBar";
 import { AnimateBar } from "./AnimateBar";
 import { HOOK_MAX_SECONDS } from "@/lib/script";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, SUBTITLE_POSITIONS } from "@/lib/format";
 
 export type SceneData = {
   id: string;
@@ -39,6 +39,7 @@ export type SceneData = {
   imagePath?: string | null;
   imageRefs?: string;
   videoPath?: string | null;
+  subtitlePosition?: string;
   version?: number;
 };
 
@@ -50,6 +51,7 @@ export function ScenesEditor({
   targetSeconds,
   heroes,
   falModel,
+  subtitleDefault,
   videoModel,
   hasFalKey,
 }: {
@@ -58,6 +60,8 @@ export function ScenesEditor({
   targetSeconds: number;
   heroes: Hero[];
   falModel: string;
+  /** место субтитров из настроек рендера; null — субтитров нет или это не Shorts */
+  subtitleDefault: string | null;
   videoModel: string;
   hasFalKey: boolean;
 }) {
@@ -223,6 +227,7 @@ export function ScenesEditor({
                   imagePrice={imageCost(s)}
                   job={videoJobs.get(s.id)}
                   price={hasFalKey ? maxCost(s.seconds, model) : null}
+                  subtitleDefault={subtitleDefault}
                   onQueued={() => void loadJobs()}
                   onAnimate={() => animate([s])}
                   onChange={(f) => patch(s.id, f)}
@@ -249,6 +254,7 @@ function SceneRow({
   cast,
   drawing,
   imagePrice,
+  subtitleDefault,
   onQueued,
   job,
   price,
@@ -264,6 +270,7 @@ function SceneRow({
   cast: string[];
   drawing: boolean;
   imagePrice: number;
+  subtitleDefault: string | null;
   onQueued: () => void;
   job?: MediaJob;
   price: number | null;
@@ -278,6 +285,7 @@ function SceneRow({
   const words = scene.text.trim() ? scene.text.trim().split(/\s+/).length : 0;
   const [queued, setQueued] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [moved, setMoved] = useState(false);
   const animating = job?.status === "pending" || job?.status === "running";
   const media = (p: string) => `/api/media/${projectId}/${p}?v=${scene.version ?? 0}`;
   const queue = (type: "tts" | "image") => {
@@ -315,6 +323,25 @@ function SceneRow({
             </span>
           )}
           <span className="ml-auto text-xs text-ink-300">{words} слов</span>
+          {subtitleDefault !== null && (
+            <label className="flex items-center gap-1.5 text-xs text-ink-300">
+              Субтитры
+              <select
+                className="field w-auto px-2 py-1"
+                value={scene.subtitlePosition ?? ""}
+                onChange={(e) => {
+                  onChange({ subtitlePosition: e.target.value });
+                  onSave({ subtitlePosition: e.target.value });
+                  setMoved(true);
+                }}
+              >
+                <option value="">Как у всех ({SUBTITLE_POSITIONS.find((p) => p.id === subtitleDefault)?.label.toLowerCase()})</option>
+                {SUBTITLE_POSITIONS.map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="flex items-center gap-1.5 text-xs text-ink-300">
             сек
             <input
@@ -334,6 +361,7 @@ function SceneRow({
             <Trash2 size={15} />
           </button>
         </div>
+        {moved && <p className="text-right text-xs text-accent">Чтобы увидеть новое место, нажмите «Собрать заново» в «Очереди». Это бесплатно.</p>}
         <textarea
           rows={2}
           className="field resize-y"

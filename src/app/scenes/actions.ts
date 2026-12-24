@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { isSubtitlePosition } from "@/lib/format";
 
 function clampSeconds(v: unknown) {
   const n = Number(v);
@@ -17,12 +18,15 @@ function refresh() {
 
 export async function updateScene(
   id: string,
-  fields: { text?: string; visualPrompt?: string; seconds?: number },
+  fields: { text?: string; visualPrompt?: string; seconds?: number; subtitlePosition?: string },
 ) {
-  const data: { text?: string; visualPrompt?: string; seconds?: number } = {};
+  const data: { text?: string; visualPrompt?: string; seconds?: number; subtitlePosition?: string } = {};
   if (typeof fields.text === "string") data.text = fields.text;
   if (typeof fields.visualPrompt === "string") data.visualPrompt = fields.visualPrompt;
   if (fields.seconds !== undefined) data.seconds = clampSeconds(fields.seconds);
+  if (fields.subtitlePosition !== undefined) {
+    data.subtitlePosition = isSubtitlePosition(fields.subtitlePosition) ? fields.subtitlePosition : "";
+  }
   await db.scene.update({ where: { id }, data });
   refresh();
 }
