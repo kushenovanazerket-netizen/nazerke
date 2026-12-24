@@ -10,4 +10,7 @@ export const FORMAT_LABELS: Record<string, string> = {
   long: "Длинное · 1920×1080",
 };
 
+/** Максимальная длина подписи к видео в Telegram. */
+export const CAPTION_LIMIT = 1024;
+
 export const LANGUAGES = ["EN", "RU", "KZ"] as const;

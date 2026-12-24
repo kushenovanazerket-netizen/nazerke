@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { listMusic } from "@/lib/render";
 import { projectDir } from "@/lib/paths";
 import { checkFfmpeg } from "@/lib/system";
+import { parseDesign } from "@/lib/design";
+import { CAPTION_LIMIT } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +34,9 @@ export default async function QueuePage() {
   ]);
   if (project._count.scenes === 0) blockers.push("В проекте нет сцен — сначала создайте сценарий");
 
+  const design = parseDesign(project.designJson)[0];
+  const caption = (design ? `${design.title}\n\n${design.description}` : project.name).slice(0, CAPTION_LIMIT);
+
   return (
     <>
       <PageHeader
@@ -53,6 +58,14 @@ export default async function QueuePage() {
             settings: { renderMusic: settings.renderMusic, musicVolume: settings.musicVolume, subtitles: settings.subtitles },
             shorts: project.format === "shorts",
             ffmpeg: ffmpeg.installed,
+          }}
+          telegram={{
+            ready: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim() && settings.telegramChat),
+            chat: settings.telegramChat,
+            caption,
+            hasFinal: Boolean(project.finalAt),
+            sentAt: project.telegramAt?.toISOString() ?? null,
+            sentUrl: project.telegramUrl,
           }}
         />
       </div>

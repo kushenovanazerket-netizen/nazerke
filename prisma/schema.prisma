@@ -33,6 +33,9 @@ model Project {
   finalSeconds   Float?
   // варианты оформления (названия, описания, теги, превью) от Claude, JSON
   designJson     String?
+  // последняя публикация в Telegram-канале
+  telegramAt     DateTime?
+  telegramUrl    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   openedAt       DateTime @default(now())
@@ -68,19 +71,46 @@ model Job {
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   sceneId   String?
   scene     Scene?   @relation(fields: [sceneId], references: [id], onDelete: Cascade)
-  // "tts" | "image" | "render"
+  // "tts" | "image" | "render" | "telegram"
   type      String
   // "pending" | "running" | "done" | "error"
   status    String   @default("pending")
   progress  Int      @default(0)
   attempts  Int      @default(0)
   error     String?
+  // данные задачи (для telegram — подпись к видео)
+  payload   String?
   // не запускать раньше этого времени (пауза перед повтором)
   runAfter  DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status, type])
+}
+
+/// Видео, найденные разделом «Тренды». Записи старше 30 дней удаляются.
+model TrendVideo {
+  // id видео на YouTube
+  id           String    @id
+  title        String
+  channelId    String
+  channelTitle String
+  thumbnail    String    @default("")
+  publishedAt  DateTime
+  seconds      Int       @default(0)
+  views        Int       @default(0)
+  // null — канал скрывает число подписчиков
+  subscribers  Int?
+  // средняя скорость с момента публикации, просмотров в час
+  viewsPerHour Float     @default(0)
+  // поисковый запрос, по которому найдено
+  query        String    @default("")
+  foundAt      DateTime  @default(now())
+  checkedAt    DateTime  @default(now())
+  // когда отправлено в Telegram
+  notifiedAt   DateTime?
+
+  @@index([viewsPerHour])
 }
 
 model Setting {

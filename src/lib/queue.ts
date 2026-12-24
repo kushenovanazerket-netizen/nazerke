@@ -8,12 +8,13 @@ import { estimateMp3Duration, fitImage, probeDuration } from "./media";
 import { textToSpeech } from "./jobs/elevenlabs";
 import { generateImage } from "./jobs/fal";
 import { renderProject } from "./render";
+import { publishFinal } from "./telegram-video";
 
-export type JobType = "tts" | "image" | "render";
-export const JOB_TYPES: JobType[] = ["tts", "image", "render"];
+export type JobType = "tts" | "image" | "render" | "telegram";
+export const JOB_TYPES: JobType[] = ["tts", "image", "render", "telegram"];
 
-/** Не более 2 одновременных запросов к каждому API; рендер — по одному. */
-const LIMITS: Record<JobType, number> = { tts: 2, image: 2, render: 1 };
+/** Не более 2 одновременных запросов к каждому API; рендер и отправка в Telegram — по одному. */
+const LIMITS: Record<JobType, number> = { tts: 2, image: 2, render: 1, telegram: 1 };
 /** Автоматических попыток до статуса «ошибка». */
 export const MAX_ATTEMPTS = 3;
 /** Пауза после озвучки сцены, сек. */
@@ -27,8 +28,9 @@ type QueueState = {
 };
 
 const g = globalThis as unknown as { __eraiQueue?: QueueState };
-const state: QueueState = (g.__eraiQueue ??= { started: false, ticking: false, running: { tts: 0, image: 0, render: 0 } });
+const state: QueueState = (g.__eraiQueue ??= { started: false, ticking: false, running: { tts: 0, image: 0, render: 0, telegram: 0 } });
 state.running.render ??= 0;
+state.running.telegram ??= 0;
 
 /** Запускает фоновый обработчик очереди (один на процесс). */
 export async function ensureWorker() {
@@ -37,7 +39,12 @@ export async function ensureWorker() {
     return;
   }
   state.started = true;
-  // Задачи, прерванные перезапуском сервера, возвращаем в ожидание.
+  // Прерванную отправку не повторяем сами: видео могло уже уйти в канал.
+  await db.job.updateMany({
+    where: { status: "running", type: "telegram" },
+    data: { status: "error", progress: 0, error: "Отправка прервана перезапуском. Проверьте канал, прежде чем повторять" },
+  });
+  // Остальные задачи, прерванные перезапуском сервера, возвращаем в ожидание.
   await db.job.updateMany({ where: { status: "running" }, data: { status: "pending", progress: 0 } });
   state.timer = setInterval(() => void tick(), 2000);
   void tick();
@@ -88,12 +95,14 @@ async function runJob(job: Job) {
     if (job.type === "tts") await runTts(job);
     else if (job.type === "image") await runImage(job);
     else if (job.type === "render") await runRender(job);
+    else if (job.type === "telegram") await runTelegram(job);
     else throw new Error(`Неизвестный тип задачи: ${job.type}`);
     await db.job.update({ where: { id: job.id }, data: { status: "done", progress: 100, error: null } });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     const retry =
       job.type !== "render" &&
+      job.type !== "telegram" && // повтор мог бы опубликовать видео дважды
       job.attempts < MAX_ATTEMPTS &&
       !/не задан|Сцена удалена|не выбран|нет текста|нет промпта/.test(message);
     await db.job
@@ -178,6 +187,26 @@ async function runRender(job: Job) {
     }
   });
   await db.project.update({ where: { id: project.id }, data: { finalAt: new Date(), finalSeconds: result.seconds } });
+}
+
+async function runTelegram(job: Job) {
+  const project = await db.project.findUnique({ where: { id: job.projectId } });
+  if (!project) throw new Error("Проект удалён");
+  const settings = await getSettings();
+  let last = 0;
+  const url = await publishFinal(project, settings.telegramChat, job.payload ?? "", async (pct) => {
+    if (pct > last) {
+      last = pct;
+      await setProgress(job.id, pct);
+    }
+  });
+  await db.project.update({ where: { id: project.id }, data: { telegramAt: new Date(), telegramUrl: url } });
+}
+
+export async function enqueueTelegram(projectId: string, caption: string) {
+  const existing = await db.job.findFirst({ where: { projectId, type: "telegram", status: { in: ["pending", "running"] } } });
+  if (!existing) await db.job.create({ data: { projectId, type: "telegram", payload: caption } });
+  await ensureWorker();
 }
 
 export async function enqueueRender(projectId: string) {

@@ -5,6 +5,7 @@ import { MUSIC_DIR, PROJECTS_DIR } from "@/lib/paths";
 import { ELEVEN_MODELS, FAL_MODELS, getSettings } from "@/lib/settings";
 import { listVoices, type Voice } from "@/lib/jobs/elevenlabs";
 import { VoicePicker } from "@/components/VoicePicker";
+import { TelegramForm } from "@/components/TelegramForm";
 import { SaveButton } from "@/components/SaveButton";
 import { saveGenerationSettings } from "./actions";
 
@@ -114,6 +115,8 @@ export default async function SettingsPage() {
             <SaveButton />
           </div>
         </form>
+
+        <TelegramForm chat={settings.telegramChat} hasToken={Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim())} />
 
         <section className="panel p-5">
           <h2 className="mb-3 font-semibold text-white">Папки</h2>

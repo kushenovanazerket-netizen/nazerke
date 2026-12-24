@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AudioLines, Check, ImageIcon, Loader2, RotateCcw, Sparkles, Trash2, X, Clock, Film, FolderOpen } from "lucide-react";
+import { AudioLines, Check, ImageIcon, Loader2, RotateCcw, Sparkles, Trash2, X, Clock, Film, FolderOpen, Send } from "lucide-react";
 import {
   cancelPending,
   clearFinished,
@@ -13,6 +13,7 @@ import {
   saveRenderSettings,
   startRender,
 } from "@/app/queue/actions";
+import { TelegramSection, type TelegramInfo } from "./TelegramSection";
 
 export type RenderInfo = {
   projectId: string;
@@ -27,9 +28,9 @@ export type RenderInfo = {
   ffmpeg: boolean;
 };
 
-type JobView = {
+export type JobView = {
   id: string;
-  type: "tts" | "image" | "render";
+  type: "tts" | "image" | "render" | "telegram";
   status: "pending" | "running" | "done" | "error";
   progress: number;
   attempts: number;
@@ -48,10 +49,12 @@ export function QueuePanel({
   blockers,
   sceneCount,
   render,
+  telegram,
 }: {
   blockers: string[];
   sceneCount: number;
   render: RenderInfo;
+  telegram: TelegramInfo;
 }) {
   const router = useRouter();
   const [jobs, setJobs] = useState<JobView[]>([]);
@@ -89,6 +92,7 @@ export function QueuePanel({
 
   const count = (s: JobView["status"]) => jobs.filter((j) => j.status === s).length;
   const renderJob = [...jobs].reverse().find((j) => j.type === "render");
+  const telegramJob = [...jobs].reverse().find((j) => j.type === "telegram");
   const total = jobs.length;
   const overall = total ? Math.round(jobs.reduce((s, j) => s + (j.status === "done" ? 100 : j.progress), 0) / total) : 0;
   const enqueue = (types: ("tts" | "image")[]) =>
@@ -153,6 +157,7 @@ export function QueuePanel({
       </div>
 
       <RenderSection info={render} job={renderJob} sceneCount={sceneCount} onStart={() => act(startRender)} busy={pending} />
+      <TelegramSection info={telegram} job={telegramJob} rendering={renderJob?.status === "pending" || renderJob?.status === "running"} reload={load} />
 
       {jobs.length === 0 ? (
         <div className="panel p-10 text-center text-sm text-ink-300">Очередь пуста.</div>
@@ -177,8 +182,8 @@ export function QueuePanel({
                     <td className="px-4 py-2 text-ink-300">{j.scene?.n ?? "—"}</td>
                     <td className="px-2 py-2 text-ink-100">
                       <span className="flex items-center gap-1.5">
-                        {j.type === "tts" ? <AudioLines size={14} /> : j.type === "image" ? <ImageIcon size={14} /> : <Film size={14} />}
-                        {j.type === "tts" ? "Озвучка" : j.type === "image" ? "Картинка" : "Рендер"}
+                        {j.type === "tts" ? <AudioLines size={14} /> : j.type === "image" ? <ImageIcon size={14} /> : j.type === "telegram" ? <Send size={14} /> : <Film size={14} />}
+                        {j.type === "tts" ? "Озвучка" : j.type === "image" ? "Картинка" : j.type === "telegram" ? "Telegram" : "Рендер"}
                       </span>
                     </td>
                     <td className="px-2 py-2">
@@ -201,7 +206,7 @@ export function QueuePanel({
                           {j.error}
                         </span>
                       ) : (
-                        <span className="text-ink-300">{j.type === "render" ? "final.mp4" : j.scene?.text}</span>
+                        <span className="text-ink-300">{!j.scene ? "final.mp4" : j.scene?.text}</span>
                       )}
                     </td>
                     <td className="px-2 py-2 text-right">

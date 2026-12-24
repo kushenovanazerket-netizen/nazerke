@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getCurrentProject } from "@/lib/current-project";
 import { spawn } from "node:child_process";
-import { enqueueForProject, enqueueRender, enqueueScene, ensureWorker, retryJob } from "@/lib/queue";
+import { enqueueForProject, enqueueRender, enqueueScene, enqueueTelegram, ensureWorker, retryJob } from "@/lib/queue";
 import { projectDir } from "@/lib/paths";
 import { setSettings } from "@/lib/settings";
+import { CAPTION_LIMIT } from "@/lib/format";
 
 type MediaJob = "tts" | "image";
 
@@ -33,8 +34,9 @@ export async function retry(jobId: string) {
 
 export async function retryAllErrors() {
   const id = await projectId();
+  // Отправку в Telegram повторяют только вручную, чтобы не опубликовать видео дважды.
   await db.job.updateMany({
-    where: { projectId: id, status: "error" },
+    where: { projectId: id, status: "error", type: { not: "telegram" } },
     data: { status: "pending", attempts: 0, progress: 0, error: null, runAfter: null },
   });
   await ensureWorker();
@@ -50,6 +52,10 @@ export async function cancelPending() {
 
 export async function startRender() {
   await enqueueRender(await projectId());
+}
+
+export async function sendToTelegram(caption: string) {
+  await enqueueTelegram(await projectId(), caption.trim().slice(0, CAPTION_LIMIT));
 }
 
 export async function saveRenderSettings(values: { renderMusic: string; musicVolume: string; subtitles: string }) {

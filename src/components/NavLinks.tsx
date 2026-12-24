@@ -11,11 +11,13 @@ import {
   Palette,
   ListChecks,
   Settings,
+  TrendingUp,
 } from "lucide-react";
 
 export const NAV_ITEMS = [
   { href: "/", label: "Главная", icon: Home },
   { href: "/project", label: "Проект", icon: FolderOpen },
+  { href: "/trends", label: "Тренды", icon: TrendingUp },
   { href: "/writer", label: "AI-сценарист", icon: Sparkles },
   { href: "/scenes", label: "Сцены", icon: Clapperboard },
   { href: "/timeline", label: "Таймлайн", icon: GanttChart },

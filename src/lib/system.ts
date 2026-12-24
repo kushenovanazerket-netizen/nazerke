@@ -16,7 +16,7 @@ export async function checkFfmpeg(): Promise<FfmpegStatus> {
   }
 }
 
-export const API_KEYS = ["ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "FAL_KEY"] as const;
+export const API_KEYS = ["ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "FAL_KEY", "TELEGRAM_BOT_TOKEN", "YOUTUBE_API_KEY"] as const;
 
 /** Только факт наличия ключа — сами ключи никогда не уходят в браузер. */
 export function apiKeyStatus() {
