@@ -1,20 +1,21 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { castFor, type Hero } from "./cast";
-import { CLAUDE_MODEL, EMOTION_RULE, FRAMING_RULE } from "./claude";
+import { CLAUDE_MODEL, CONDITION_RULE, EMOTION_RULE, FRAMING_RULE } from "./claude";
 
-// Переписывает промпты картинок готового проекта: добавляет героям эмоции, не меняя историю.
+// Переписывает промпты картинок готового проекта: добавляет героям эмоции и показывает опасность в каждой сцене, не меняя историю.
 
-const EMOTION_SYSTEM = `You direct the acting in a cartoon made of AI-generated pictures. You get the finished narration and the current picture prompt of every scene. Rewrite the picture prompts so that the characters show strong emotion. The narration is final and is not part of your answer.
+const EMOTION_SYSTEM = `You direct the acting in a cartoon made of AI-generated pictures. You get the finished narration and the current picture prompt of every scene. Rewrite the picture prompts so that the characters show strong emotion and the danger they are in stays visible in every scene. The narration is final and is not part of your answer.
 
 Reply with a single JSON object that matches the provided schema, with one entry for each scene marked rewrite="yes" and no others. "number" is the scene's number.
 
 Rules for every rewritten visual_prompt:
 - Keep what happens, the place, the time of day, the weather, the objects and the characters of the current prompt. Do not add or remove characters. Do not change the story.
 - Keep every character's name exactly as written, and keep the description of their looks.
+- ${CONDITION_RULE} Take the condition from the narration, and add it even where the current prompt leaves it out.
 - ${EMOTION_RULE}
 - ${FRAMING_RULE}
 - Read the whole narration first, so that the emotion fits this moment and changes from scene to scene.
-- If a scene shows no people or animals, return its prompt unchanged.
+- If a scene shows no people or animals, change its prompt only to show the main condition.
 - Write in English. No text or letters in the image. If a visual style is given, end the prompt with it, word for word.`;
 
 const EMOTION_JSON_SCHEMA = {

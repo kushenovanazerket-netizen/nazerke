@@ -199,7 +199,7 @@ function heroPrompt(scene: string, cast: Hero[]) {
   return [
     cast.map((h, i) => `Figure ${i + 1} shows ${h.name}.`).join(" "),
     `Draw a new cartoon scene: ${scene}`,
-    `Each of these characters must look exactly like their figure: same face, hairstyle, body, clothes and colors. If the scene text describes their looks differently, follow the figure. The figures show a neutral face only as a reference: here give them the strong, exaggerated cartoon emotion the scene calls for, clearly visible in the eyes, eyebrows, mouth and body language, with a new pose and camera angle. Do not copy the plain background of the figures. One single continuous shot: each character appears only once. No collage, no split panels, no duplicate faces. No text or letters in the image.`,
+    `Each of these characters must look exactly like their figure: same face, hairstyle, body, clothes and colors. If the scene text describes their looks differently, follow the figure. What the scene does to them (frost, snow, ice, dirt, sweat, pale or red skin) is drawn on top of that look. The figures show a neutral face only as a reference: here give them the strong, exaggerated cartoon emotion the scene calls for, clearly visible in the eyes, eyebrows, mouth and body language, with a new pose and camera angle. Do not copy the plain background of the figures. One single continuous shot: each character appears only once. No collage, no split panels, no duplicate faces. No text or letters in the image.`,
   ].join("\n");
 }
 
